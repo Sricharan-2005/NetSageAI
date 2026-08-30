@@ -1,0 +1,495 @@
+[
+  {
+    "case_id": "CASE-001",
+    "title": "VLAN Missing in Switch Database",
+    "symptom": "PC-1 (connected to Switch port Fa0/1 in VLAN 10) cannot reach default gateway 192.168.10.1. Link light is amber and no frames pass.",
+    "topology_note": "PC-1 (192.168.10.50/24) -> SW1 (Fa0/1) -> Router-1 (G0/0.10: 192.168.10.1/24).",
+    "show_outputs": "SW1# show vlan brief\nVLAN Name                             Status    Ports\n---- -------------------------------- --------- -------------------------------\n1    default                          active    Fa0/2, Fa0/3, Fa0/4, Fa0/5\n1002 fddi-default                     act/unsup \n1003 token-ring-default               act/unsup \n1004 fddinet-default                  act/unsup \n1005 trnet-default                    act/unsup \n\nSW1# show interfaces FastEthernet0/1 switchport\nName: Fa0/1\nSwitchport: Enabled\nAdministrative Mode: static access\nOperational Mode: static access\nAdministrative Trunking Encapsulation: dot1q\nOperational Trunking Encapsulation: native\nNegotiation of Trunking: Off\nAccess Mode VLAN: 10 (inactive)\nTrunking Native Mode VLAN: 1 (default)\n\nSW1# show interfaces FastEthernet0/1 status\nPort      Name               Status       Vlan       Duplex  Speed Type\nFa0/1     To_PC1             inactive     10           auto   auto 10/100BaseTX",
+    "expected_fault": "VLAN 10 is assigned to access port Fa0/1 but has not been created in the switch VLAN database (vlan 10), causing the port to remain inactive.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "VLAN",
+    "severity": "High",
+    "rule_expected_flags": [
+      "MISSING_VLAN_IN_DB",
+      "PORT_INACTIVE_VLAN"
+    ],
+    "ground_truth_fix": "SW1(config)# vlan 10\nSW1(config-vlan)# name USERS_VLAN10\nSW1(config-vlan)# exit"
+  },
+  {
+    "case_id": "CASE-002",
+    "title": "Native VLAN Mismatch on 802.1Q Trunk Link",
+    "symptom": "Intermittent packet loss and spanning tree blocking between SW1 and SW2. Syslog floods with CDP native VLAN mismatch messages.",
+    "topology_note": "SW1 (G0/1) <--- 802.1Q Trunk ---> (G0/1) SW2. Interconnecting VLAN 10 and VLAN 20.",
+    "show_outputs": "SW1# show cdp neighbors detail\n-------------------------\nDevice ID: SW2\nEntry address(es): \nPlatform: cisco 2960,  Capabilities: Switch IGMP \nInterface: GigabitEthernet0/1,  Port ID (outgoing port): GigabitEthernet0/1\nHoldtime : 148 sec\n\n%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on GigabitEthernet0/1 (10), with SW2 GigabitEthernet0/1 (1).\n%SPANTREE-2-BLOCK_PVID_LOCAL: Blocking GigabitEthernet0/1 on VLAN0010. Inconsistent local vlan.\n\nSW1# show interfaces trunk\nPort        Mode             Encapsulation  Status        Native vlan\nGi0/1       on               802.1q         trunking      10\n\nPort        Vlans allowed on trunk\nGi0/1       1-4094\n\nSW2# show interfaces trunk\nPort        Mode             Encapsulation  Status        Native vlan\nGi0/1       on               802.1q         trunking      1\n\nPort        Vlans allowed on trunk\nGi0/1       1-4094",
+    "expected_fault": "Native VLAN mismatch on trunk link Gi0/1: SW1 configured with Native VLAN 10 while SW2 configured with Native VLAN 1, causing Spanning Tree PVID-inconsistency block.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "VLAN",
+    "severity": "High",
+    "rule_expected_flags": [
+      "NATIVE_VLAN_MISMATCH",
+      "STP_PORT_INCONSISTENCY"
+    ],
+    "ground_truth_fix": "SW2(config)# interface GigabitEthernet0/1\nSW2(config-if)# switchport trunk native vlan 10"
+  },
+  {
+    "case_id": "CASE-003",
+    "title": "VLAN 30 Pruned / Omitted from Trunk Allowed List",
+    "symptom": "PCs in VLAN 30 on SW2 cannot ping router gateway 192.168.30.1 attached to SW1. PCs in VLAN 10 and 20 function normally.",
+    "topology_note": "Router (G0/0) -> SW1 (Gi0/1) -> SW2 (Fa0/1..24). VLANs 10, 20, 30.",
+    "show_outputs": "SW1# show interfaces trunk\nPort        Mode             Encapsulation  Status        Native vlan\nGi0/1       on               802.1q         trunking      1\n\nPort        Vlans allowed on trunk\nGi0/1       10,20\n\nPort        Vlans allowed and active in management domain\nGi0/1       10,20\n\nPort        Vlans in spanning tree forwarding state and not pruned\nGi0/1       10,20\n\nSW2# show vlan brief\nVLAN Name                             Status    Ports\n---- -------------------------------- --------- -------------------------------\n1    default                          active    Fa0/1 - Fa0/10\n10   SALES                            active    Fa0/11 - Fa0/15\n20   ENG                              active    Fa0/16 - Fa0/20\n30   GUEST                            active    Fa0/21 - Fa0/24",
+    "expected_fault": "VLAN 30 is missing from the switchport trunk allowed vlan list on SW1 interface Gi0/1 (only 10,20 are allowed).",
+    "osi_layer": "Layer 2",
+    "concept_tag": "VLAN",
+    "severity": "Medium",
+    "rule_expected_flags": [
+      "TRUNK_ALLOWED_VLAN_MISSING"
+    ],
+    "ground_truth_fix": "SW1(config)# interface GigabitEthernet0/1\nSW1(config-if)# switchport trunk allowed vlan add 30"
+  },
+  {
+    "case_id": "CASE-004",
+    "title": "Router-on-a-Stick Subinterface 802.1Q Tag Mismatch",
+    "symptom": "PC-2 in VLAN 20 (192.168.20.10) cannot ping its default gateway 192.168.20.1 on Router R1.",
+    "topology_note": "SW1 (Trunk Gi0/1) -> R1 (G0/0). Subinterfaces G0/0.10 and G0/0.20 for VLANs 10 and 20.",
+    "show_outputs": "R1# show ip interface brief\nInterface              IP-Address      OK? Method Status                Protocol\nGigabitEthernet0/0     unassigned      YES unset  up                    up      \nGigabitEthernet0/0.10  192.168.10.1    YES manual up                    up      \nGigabitEthernet0/0.20  192.168.20.1    YES manual up                    up      \n\nR1# show running-config interface GigabitEthernet0/0.10\ninterface GigabitEthernet0/0.10\n encapsulation dot1Q 10\n ip address 192.168.10.1 255.255.255.0\n!\nR1# show running-config interface GigabitEthernet0/0.20\ninterface GigabitEthernet0/0.20\n encapsulation dot1Q 10\n ip address 192.168.20.1 255.255.255.0\n!",
+    "expected_fault": "Subinterface GigabitEthernet0/0.20 is configured with encapsulation dot1Q 10 instead of dot1Q 20, causing 802.1Q tag mismatch for VLAN 20.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing",
+    "severity": "High",
+    "rule_expected_flags": [
+      "ROAS_ENCAPSULATION_MISMATCH",
+      "DUPLICATE_ENCAPSULATION_VLAN"
+    ],
+    "ground_truth_fix": "R1(config)# interface GigabitEthernet0/0.20\nR1(config-subif)# encapsulation dot1Q 20\nR1(config-subif)# ip address 192.168.20.1 255.255.255.0"
+  },
+  {
+    "case_id": "CASE-005",
+    "title": "DTP Negotiation Failure on Trunk Link",
+    "symptom": "Cross-switch traffic between SW1 and SW2 fails. Link remains in access mode instead of establishing 802.1Q trunking.",
+    "topology_note": "SW1 (Fa0/24) <---> (Fa0/24) SW2.",
+    "show_outputs": "SW1# show interfaces FastEthernet0/24 switchport\nName: Fa0/24\nSwitchport: Enabled\nAdministrative Mode: dynamic auto\nOperational Mode: static access\nAdministrative Trunking Encapsulation: dot1q\nOperational Trunking Encapsulation: native\nNegotiation of Trunking: On\nAccess Mode VLAN: 1 (default)\n\nSW2# show interfaces FastEthernet0/24 switchport\nName: Fa0/24\nSwitchport: Enabled\nAdministrative Mode: dynamic auto\nOperational Mode: static access\nAdministrative Trunking Encapsulation: dot1q\nOperational Trunking Encapsulation: native\nNegotiation of Trunking: On\nAccess Mode VLAN: 1 (default)",
+    "expected_fault": "Both switch ports are set to administrative mode dynamic auto; dynamic auto to dynamic auto defaults to access mode and will never negotiate a trunk.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "VLAN",
+    "severity": "Medium",
+    "rule_expected_flags": [
+      "DTP_TRUNK_NEGOTIATION_STUCK_ACCESS"
+    ],
+    "ground_truth_fix": "SW1(config)# interface FastEthernet0/24\nSW1(config-if)# switchport mode trunk"
+  },
+  {
+    "case_id": "CASE-006",
+    "title": "Access Port Assigned to Incorrect VLAN",
+    "symptom": "Accounting PC-5 connected to SW1 Fa0/5 cannot access Accounting Server (192.168.50.100). Gets IP 192.168.10.25 from Sales DHCP instead of 192.168.50.0/24.",
+    "topology_note": "PC-5 -> SW1 (Fa0/5). Accounting VLAN 50, Sales VLAN 10.",
+    "show_outputs": "SW1# show interfaces FastEthernet0/5 switchport\nName: Fa0/5\nSwitchport: Enabled\nAdministrative Mode: static access\nOperational Mode: static access\nAccess Mode VLAN: 10 (SALES)\nTrunking Native Mode VLAN: 1 (default)\n\nSW1# show vlan brief\nVLAN Name                             Status    Ports\n---- -------------------------------- --------- -------------------------------\n1    default                          active    Fa0/1 - Fa0/4\n10   SALES                            active    Fa0/5, Fa0/6, Fa0/7\n50   ACCOUNTING                       active    Fa0/8, Fa0/9, Fa0/10",
+    "expected_fault": "Switchport Fa0/5 is assigned to VLAN 10 (SALES) instead of VLAN 50 (ACCOUNTING).",
+    "osi_layer": "Layer 2",
+    "concept_tag": "VLAN",
+    "severity": "Medium",
+    "rule_expected_flags": [
+      "ACCESS_PORT_WRONG_VLAN"
+    ],
+    "ground_truth_fix": "SW1(config)# interface FastEthernet0/5\nSW1(config-if)# switchport access vlan 50"
+  },
+  {
+    "case_id": "CASE-007",
+    "title": "Host Default Gateway IP Address Mismatch",
+    "symptom": "PC-1 (192.168.10.15/24) can ping other local PCs in 192.168.10.0/24, but cannot ping external DNS 8.8.8.8 or company intranet server 172.16.1.10.",
+    "topology_note": "PC-1 (IP: 192.168.10.15/24, GW: 192.168.1.1) -> Switch -> Router R1 (G0/0: 192.168.10.1/24).",
+    "show_outputs": "PC1> ipconfig /all\nPhysical Address................: 0050.7966.6801\nIP Address......................: 192.168.10.15\nSubnet Mask.....................: 255.255.255.0\nDefault Gateway.................: 192.168.1.1\nDNS Servers.....................: 8.8.8.8\n\nR1# show ip interface brief\nInterface              IP-Address      OK? Method Status                Protocol\nGigabitEthernet0/0     192.168.10.1    YES manual up                    up      \nGigabitEthernet0/1     203.0.113.1     YES manual up                    up      \n\nPC1> ping 192.168.10.1\nPinging 192.168.10.1 with 32 bytes of data:\nReply from 192.168.10.1: bytes=32 time<1ms TTL=255\n\nPC1> ping 8.8.8.8\nPinging 8.8.8.8 with 32 bytes of data:\nRequest timed out.",
+    "expected_fault": "PC-1 has an incorrect default gateway configured (192.168.1.1 instead of 192.168.10.1), preventing off-subnet packet forwarding.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Gateway",
+    "severity": "High",
+    "rule_expected_flags": [
+      "GATEWAY_IP_SUBNET_MISMATCH",
+      "GATEWAY_UNREACHABLE"
+    ],
+    "ground_truth_fix": "PC1: Configure Default Gateway to 192.168.10.1 in network adapter IPv4 settings."
+  },
+  {
+    "case_id": "CASE-008",
+    "title": "Subnet Mask Mismatch on Point-to-Point WAN Link",
+    "symptom": "R1 cannot establish OSPF adjacency with R2 across point-to-point link. Direct ping between R1 and R2 fails.",
+    "topology_note": "R1 (G0/0: 10.1.1.1/30) <---> R2 (G0/0: 10.1.1.2/29).",
+    "show_outputs": "R1# show ip interface GigabitEthernet0/0\nGigabitEthernet0/0 is up, line protocol is up\n  Internet address is 10.1.1.1/30\n  Broadcast address is 10.1.1.3\n  Address determined by setup command\n  MTU is 1500 bytes\n\nR2# show ip interface GigabitEthernet0/0\nGigabitEthernet0/0 is up, line protocol is up\n  Internet address is 10.1.1.2/29\n  Broadcast address is 10.1.1.7\n  Address determined by setup command\n  MTU is 1500 bytes\n\nR1# show ip ospf neighbor\n(no output)\n\nR1# debug ip ospf adj\nOSPF: Rcv pkt from 10.1.1.2, GigabitEthernet0/0 : Mismatched hello parameters - netmask 255.255.255.248 calculated 255.255.255.252",
+    "expected_fault": "Subnet mask mismatch on point-to-point link Gi0/0: R1 is /30 (255.255.255.252) while R2 is /29 (255.255.255.248), preventing OSPF adjacency.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing",
+    "severity": "High",
+    "rule_expected_flags": [
+      "SUBNET_MASK_MISMATCH",
+      "OSPF_HELLO_MASK_MISMATCH"
+    ],
+    "ground_truth_fix": "R2(config)# interface GigabitEthernet0/0\nR2(config-if)# ip address 10.1.1.2 255.255.255.252"
+  },
+  {
+    "case_id": "CASE-009",
+    "title": "WAN Interface Administratively Down",
+    "symptom": "Branch router R-Branch has completely lost communication with HQ Router. Interface shows down.",
+    "topology_note": "R-Branch (G0/1) <---> R-HQ (G0/1).",
+    "show_outputs": "R-Branch# show ip interface brief\nInterface              IP-Address      OK? Method Status                Protocol\nGigabitEthernet0/0     192.168.1.1     YES manual up                    up      \nGigabitEthernet0/1     10.254.1.2      YES manual administratively down down    \nLoopback0              1.1.1.1         YES manual up                    up      \n\nR-Branch# show running-config interface GigabitEthernet0/1\ninterface GigabitEthernet0/1\n ip address 10.254.1.2 255.255.255.252\n shutdown\n duplex auto\n speed auto\n!",
+    "expected_fault": "Interface GigabitEthernet0/1 is administratively down (shutdown state), disabling WAN communication.",
+    "osi_layer": "Layer 1",
+    "concept_tag": "Physical",
+    "severity": "Critical",
+    "rule_expected_flags": [
+      "INTERFACE_ADMIN_DOWN"
+    ],
+    "ground_truth_fix": "R-Branch(config)# interface GigabitEthernet0/1\nR-Branch(config-if)# no shutdown"
+  },
+  {
+    "case_id": "CASE-010",
+    "title": "Duplicate IP Address on Core Default Gateway",
+    "symptom": "Intermittent gateway timeout on all LAN workstations. Syslog reports %IP-4-DUPADDR: Duplicate address 192.168.10.1 on GigabitEthernet0/0.",
+    "topology_note": "R1 (G0/0: 192.168.10.1/24) -> SW1 -> Printer (Static IP: 192.168.10.1).",
+    "show_outputs": "R1# show logging | include DUPADDR\n%IP-4-DUPADDR: Duplicate address 192.168.10.1 on GigabitEthernet0/0, sourced by 0060.2f10.9902\n\nR1# show ip arp | include 192.168.10.1\nProtocol  Address          Age (min)  Hardware Addr   Type   Interface\nInternet  192.168.10.1            -   0001.96a2.1101  ARPA   GigabitEthernet0/0\n\nSW1# show mac address-table | include 0060.2f10.9902\n          Mac Address Table\n-------------------------------------------\nVlan    Mac Address       Type        Ports\n----    -----------       --------    -----\n  10    0060.2f10.9902    DYNAMIC     Fa0/18",
+    "expected_fault": "A rogue static IP (192.168.10.1) was assigned to a device on switchport Fa0/18 (MAC 0060.2f10.9902), duplicating the default gateway IP.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Gateway",
+    "severity": "Critical",
+    "rule_expected_flags": [
+      "DUPLICATE_IP_DETECTED",
+      "GATEWAY_IP_CONFLICT"
+    ],
+    "ground_truth_fix": "Change the static IP on rogue host connected to SW1 Fa0/18 to an unused DHCP reservation (e.g., 192.168.10.200) and clear ARP cache."
+  },
+  {
+    "case_id": "CASE-011",
+    "title": "Missing DHCP Relay (ip helper-address) on Router",
+    "symptom": "Clients in VLAN 20 (Engineering) fail to obtain IP configuration from DHCP server (192.168.100.10) in Server Farm; receive 169.254.x.x.",
+    "topology_note": "Clients (VLAN 20) -> Router R1 (G0/0.20: 192.168.20.1) -> (G0/0.100) -> DHCP Server (192.168.100.10).",
+    "show_outputs": "R1# show running-config interface GigabitEthernet0/0.20\ninterface GigabitEthernet0/0.20\n encapsulation dot1Q 20\n ip address 192.168.20.1 255.255.255.0\n!\nR1# show ip dhcp server statistics\nDHCP Server Statistics:\n Address pools: 0\n Discovers: 0\n Requests: 0\n Releases: 0\n Declines: 0\n\nPC-Eng> ipconfig /all\nPhysical Address................: 0002.1764.AA12\nIP Address......................: 169.254.120.44\nSubnet Mask.....................: 255.255.0.0\nDefault Gateway.................: 0.0.0.0",
+    "expected_fault": "Router subinterface G0/0.20 is missing the ip helper-address 192.168.100.10 command required to relay UDP DHCP broadcast packets to the DHCP server.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "DHCP",
+    "severity": "High",
+    "rule_expected_flags": [
+      "DHCP_HELPER_MISSING",
+      "APIPA_ADDRESS_DETECTED"
+    ],
+    "ground_truth_fix": "R1(config)# interface GigabitEthernet0/0.20\nR1(config-subif)# ip helper-address 192.168.100.10"
+  },
+  {
+    "case_id": "CASE-012",
+    "title": "DHCP Pool IP Address Exhaustion",
+    "symptom": "Newly attached conference room laptops fail to acquire DHCP leases. Existing connected PCs work fine.",
+    "topology_note": "Router R1 running local IOS DHCP service for subnet 192.168.1.0/28 (only 14 usable host IPs).",
+    "show_outputs": "R1# show ip dhcp pool CONF_ROOM\nPool CONF_ROOM :\n Utilization mark (high/low)    : 100 / 0\n Subnet size (Total/Usable)     : 16 / 14\n Number of utilized addresses   : 14\n Total number of leases         : 14\n Number of subnets              : 1\n\nR1# show ip dhcp binding\nIP address       Client-ID/              Lease expiration        Type\n                 Hardware address\n192.168.1.2      0100.5079.6668.01       Infinite                Automatic\n192.168.1.3      0100.5079.6668.02       Infinite                Automatic\n192.168.1.14     0100.5079.6668.0e       Infinite                Automatic",
+    "expected_fault": "DHCP pool CONF_ROOM has exhausted all 14 available host IP addresses in subnet 192.168.1.0/28.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "DHCP",
+    "severity": "Medium",
+    "rule_expected_flags": [
+      "DHCP_POOL_EXHAUSTED"
+    ],
+    "ground_truth_fix": "R1(config)# ip dhcp pool CONF_ROOM\nR1(dhcp-config)# network 192.168.1.0 255.255.255.0"
+  },
+  {
+    "case_id": "CASE-013",
+    "title": "DHCP Excluded-Address Missing Gateway Address",
+    "symptom": "Router gateway 192.168.10.1 experiences IP conflict because DHCP server leased 192.168.10.1 to a workstation.",
+    "topology_note": "Router R1 (DHCP server + Gateway: 192.168.10.1).",
+    "show_outputs": "R1# show running-config | section dhcp\nip dhcp pool LAN_USERS\n network 192.168.10.0 255.255.255.0\n default-router 192.168.10.1\n dns-server 8.8.8.8\n!\nR1# show ip dhcp conflict\nIP address        Detection method   Detection time\n192.168.10.1      Gratuitous ARP     Mar 01 2026 10:14 AM",
+    "expected_fault": "Missing ip dhcp excluded-address 192.168.10.1 configuration, causing DHCP to allocate the router default gateway IP to clients.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "DHCP",
+    "severity": "High",
+    "rule_expected_flags": [
+      "DHCP_EXCLUDED_ADDRESS_MISSING_GATEWAY"
+    ],
+    "ground_truth_fix": "R1(config)# ip dhcp excluded-address 192.168.10.1 192.168.10.10\nR1# clear ip dhcp conflict *"
+  },
+  {
+    "case_id": "CASE-014",
+    "title": "Incorrect DNS Server Configured in DHCP Option",
+    "symptom": "Users cannot resolve internet domain names (e.g., cisco.com), but can ping public IPs directly (8.8.8.8, 1.1.1.1).",
+    "topology_note": "Host PC -> Router DHCP Server. Proper DNS is 192.168.1.254.",
+    "show_outputs": "PC> nslookup cisco.com\nDNS request timed out.\n    timeout was 2 seconds.\n*** Can't find server name for address 192.168.1.200: Timed out\n\nR1# show running-config | section dhcp\nip dhcp pool OFFICE_LAN\n network 192.168.1.0 255.255.255.0\n default-router 192.168.1.1\n dns-server 192.168.1.200\n!\nR1# ping 192.168.1.200\nType escape sequence to abort.\nSending 5, 100-byte ICMP Echos to 192.168.1.200, timeout is 2 seconds:\n.....\nSuccess rate is 0 percent (0/5)",
+    "expected_fault": "DHCP scope configures unreachable DNS server 192.168.1.200 instead of active DNS server 192.168.1.254 or public DNS.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "DNS",
+    "severity": "High",
+    "rule_expected_flags": [
+      "DNS_SERVER_UNREACHABLE",
+      "DHCP_OPTION_DNS_INVALID"
+    ],
+    "ground_truth_fix": "R1(config)# ip dhcp pool OFFICE_LAN\nR1(dhcp-config)# dns-server 192.168.1.254 8.8.8.8"
+  },
+  {
+    "case_id": "CASE-015",
+    "title": "DNS Domain-Lookup Disabled on Cisco IOS Router",
+    "symptom": "Network administrator cannot execute domain-based tools or ping NTP server by FQDN (pool.ntp.org) from router CLI.",
+    "topology_note": "Router R1 connected to Internet with valid DNS IP 8.8.8.8 configured.",
+    "show_outputs": "R1# ping time.google.com\nTranslating \"time.google.com\"...domain server (255.255.255.255)\n% Unrecognized host or address, or protocol not running.\n\nR1# show running-config | include domain\nno ip domain-lookup\nip name-server 8.8.8.8",
+    "expected_fault": "Router has no ip domain-lookup configured, preventing the IOS operating system from resolving FQDN names via configured DNS servers.",
+    "osi_layer": "Layer 7",
+    "concept_tag": "DNS",
+    "severity": "Low",
+    "rule_expected_flags": [
+      "DNS_LOOKUP_DISABLED"
+    ],
+    "ground_truth_fix": "R1(config)# ip domain-lookup"
+  },
+  {
+    "case_id": "CASE-016",
+    "title": "Missing Gateway of Last Resort (Default Route)",
+    "symptom": "Internal users can communicate with all internal subnets and router interfaces, but zero traffic can reach internet destinations (e.g., 209.165.200.225).",
+    "topology_note": "LAN (192.168.1.0/24) -> R1 (WAN Gi0/1: 203.0.113.2/30) -> ISP Router (203.0.113.1).",
+    "show_outputs": "R1# show ip route\nCodes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP\n       O - OSPF, IA - OSPF inter area \n\nGateway of last resort is not set\n\n      192.168.1.0/24 is variably subnetted, 2 subnets, 2 masks\nC        192.168.1.0/24 is directly connected, GigabitEthernet0/0\nL        192.168.1.1/32 is directly connected, GigabitEthernet0/0\n      203.0.113.0/30 is variably subnetted, 2 subnets, 2 masks\nC        203.0.113.0/30 is directly connected, GigabitEthernet0/1\nL        203.0.113.2/32 is directly connected, GigabitEthernet0/1",
+    "expected_fault": "Gateway of last resort is not set on R1; missing static default route (ip route 0.0.0.0 0.0.0.0 203.0.113.1).",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing",
+    "severity": "Critical",
+    "rule_expected_flags": [
+      "MISSING_DEFAULT_ROUTE",
+      "GATEWAY_LAST_RESORT_NOT_SET"
+    ],
+    "ground_truth_fix": "R1(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.1"
+  },
+  {
+    "case_id": "CASE-017",
+    "title": "OSPF Area ID Mismatch Between Neighbor Routers",
+    "symptom": "R1 and R2 are directly connected on subnet 10.0.12.0/30, but OSPF adjacency is not forming. Routing tables lack dynamic routes.",
+    "topology_note": "R1 (Gi0/0: 10.0.12.1/30) <---> R2 (Gi0/0: 10.0.12.2/30).",
+    "show_outputs": "R1# show ip ospf neighbor\n(no output)\n\nR1# show running-config | section router ospf\nrouter ospf 1\n router-id 1.1.1.1\n network 10.0.12.0 0.0.0.3 area 0\n!\nR2# show running-config | section router ospf\nrouter ospf 1\n router-id 2.2.2.2\n network 10.0.12.0 0.0.0.3 area 1\n!\nR1# debug ip ospf adj\nOSPF: Rcv pkt from 10.0.12.2, GigabitEthernet0/0 : Mismatched area ID in hello packet: received Area 1, configured Area 0",
+    "expected_fault": "OSPF area mismatch on interface Gi0/0: R1 configured for Area 0 while R2 configured for Area 1.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing",
+    "severity": "High",
+    "rule_expected_flags": [
+      "OSPF_AREA_MISMATCH"
+    ],
+    "ground_truth_fix": "R2(config)# router ospf 1\nR2(config-router)# no network 10.0.12.0 0.0.0.3 area 1\nR2(config-router)# network 10.0.12.0 0.0.0.3 area 0"
+  },
+  {
+    "case_id": "CASE-018",
+    "title": "OSPF Passive-Interface Enabled on WAN Link",
+    "symptom": "R1 fails to form OSPF adjacency with HQ Router over link GigabitEthernet0/1. No OSPF packets sent or received.",
+    "topology_note": "R1 (Gi0/1) <---> (Gi0/1) R-HQ.",
+    "show_outputs": "R1# show ip ospf interface GigabitEthernet0/1\nGigabitEthernet0/1 is up, line protocol is up\n  Internet Address 10.255.0.1/30, Area 0\n  Process ID 1, Router ID 1.1.1.1, Network Type BROADCAST, Cost: 1\n  No Hellos (Passive interface)\n\nR1# show running-config | section router ospf\nrouter ospf 1\n passive-interface GigabitEthernet0/1\n network 10.255.0.0 0.0.0.3 area 0\n network 192.168.1.0 0.0.0.255 area 0",
+    "expected_fault": "Interface GigabitEthernet0/1 is incorrectly configured as a passive-interface, suppressing OSPF Hello packets on the inter-router transit link.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing",
+    "severity": "High",
+    "rule_expected_flags": [
+      "OSPF_PASSIVE_INTERFACE_ON_TRANSIT_LINK"
+    ],
+    "ground_truth_fix": "R1(config)# router ospf 1\nR1(config-router)# no passive-interface GigabitEthernet0/1"
+  },
+  {
+    "case_id": "CASE-019",
+    "title": "Inverted Wildcard Mask in OSPF Network Statement",
+    "symptom": "Remote router R2 cannot learn routes to branch subnet 192.168.50.0/24. OSPF is enabled on R1.",
+    "topology_note": "R1 LAN: 192.168.50.0/24.",
+    "show_outputs": "R1# show running-config | section router ospf\nrouter ospf 10\n router-id 192.168.50.1\n network 10.1.1.0 0.0.0.3 area 0\n network 192.168.50.0 255.255.255.0 area 0\n!\nR1# show ip ospf interface brief\nInterface    PID   Area            IP Address/Mask    Cost  State Nbrs F/C\nGi0/1        10    0               10.1.1.1/30        1     P2P   1/1",
+    "expected_fault": "OSPF network statement uses a subnet mask (255.255.255.0) instead of an inverted wildcard mask (0.0.0.255), so Gi0/0 is not enabled for OSPF.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing",
+    "severity": "High",
+    "rule_expected_flags": [
+      "INVERTED_WILDCARD_MASK_OSPF"
+    ],
+    "ground_truth_fix": "R1(config)# router ospf 10\nR1(config-router)# no network 192.168.50.0 255.255.255.0 area 0\nR1(config-router)# network 192.168.50.0 0.0.0.255 area 0"
+  },
+  {
+    "case_id": "CASE-020",
+    "title": "Missing Asymmetric Return Route on Remote Router",
+    "symptom": "PC-1 (192.168.10.10) pings Remote Server (172.16.1.50); packets leave R1 WAN interface, but zero echo replies return.",
+    "topology_note": "PC-1 (192.168.10.0/24) -> R1 -> R2 -> Server (172.16.1.0/24).",
+    "show_outputs": "R1# show ip route 172.16.1.0\nRouting entry for 172.16.1.0/24\n  Known via \"static\", distance 1, metric 0\n    10.0.0.2\n\nR2# show ip route 192.168.10.0\n% Subnet not in table\n\nR2# show ip route\nGateway of last resort is not set\n      10.0.0.0/30 is subnetted, 1 subnets\nC        10.0.0.0 is directly connected, Serial0/0/0\n      172.16.0.0/24 is subnetted, 1 subnets\nC        172.16.1.0 is directly connected, GigabitEthernet0/0",
+    "expected_fault": "Router R2 lacks a routing table entry for destination subnet 192.168.10.0/24 (missing return route).",
+    "osi_layer": "Layer 3",
+    "concept_tag": "Routing",
+    "severity": "High",
+    "rule_expected_flags": [
+      "MISSING_RETURN_ROUTE"
+    ],
+    "ground_truth_fix": "R2(config)# ip route 192.168.10.0 255.255.255.0 10.0.0.1"
+  },
+  {
+    "case_id": "CASE-021",
+    "title": "ACL Implicit Deny Blocking Web Server Traffic",
+    "symptom": "LAN workstations can ping DMZ Web Server (192.168.30.80) but cannot open web pages on port 80 or 443.",
+    "topology_note": "LAN -> R1 (G0/0) -> ACL 101 -> DMZ (G0/2: 192.168.30.80).",
+    "show_outputs": "R1# show access-lists 101\nExtended IP access list 101\n    10 permit icmp any any (14 matches)\n    20 permit udp any any eq domain (8 matches)\n    (implicit deny ip any any matches: 42)\n\nR1# show ip interface GigabitEthernet0/2\nGigabitEthernet0/2 is up, line protocol is up\n  Internet address is 192.168.30.1/24\n  Outgoing access list is 101\n  Inbound access list is not set",
+    "expected_fault": "ACL 101 applied outbound on Gi0/2 permits only ICMP and UDP DNS, dropping HTTP/HTTPS TCP traffic due to the implicit deny ip any any.",
+    "osi_layer": "Layer 4",
+    "concept_tag": "ACL",
+    "severity": "High",
+    "rule_expected_flags": [
+      "ACL_IMPLICIT_DENY_HTTP",
+      "ACL_MISSING_PERMIT_TCP"
+    ],
+    "ground_truth_fix": "R1(config)# ip access-list extended 101\nR1(config-ext-nacl)# 15 permit tcp any host 192.168.30.80 eq 80\nR1(config-ext-nacl)# 16 permit tcp any host 192.168.30.80 eq 443"
+  },
+  {
+    "case_id": "CASE-022",
+    "title": "ACL Inverted Wildcard Mask in Standard Access List",
+    "symptom": "Only the exact host with IP 192.168.10.0 is permitted by ACL; all regular PCs (192.168.10.1 to 192.168.10.254) are denied.",
+    "topology_note": "R1 applying Standard ACL 10 on LAN interface Gi0/0.",
+    "show_outputs": "R1# show access-lists 10\nStandard IP access list 10\n    10 permit 192.168.10.0, wildcard bits 255.255.255.0 (0 matches)\n    (implicit deny matches: 154)\n\nR1# show running-config | include access-list 10\naccess-list 10 permit 192.168.10.0 255.255.255.0",
+    "expected_fault": "Access-list 10 uses 255.255.255.0 as wildcard mask instead of 0.0.0.255, causing inverted bit matching that denies the intended subnet.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "ACL",
+    "severity": "High",
+    "rule_expected_flags": [
+      "ACL_INVERTED_WILDCARD_MASK"
+    ],
+    "ground_truth_fix": "R1(config)# no access-list 10\nR1(config)# access-list 10 permit 192.168.10.0 0.0.0.255"
+  },
+  {
+    "case_id": "CASE-023",
+    "title": "ACL Applied in Inverted Direction (Out instead of In)",
+    "symptom": "Security ACL designed to filter inbound WAN traffic was placed outbound on the WAN interface, blocking all outbound corporate internet browsing.",
+    "topology_note": "R1 WAN interface GigabitEthernet0/1.",
+    "show_outputs": "R1# show running-config interface GigabitEthernet0/1\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n ip access-group WAN_FILTER out\n!\nR1# show access-lists WAN_FILTER\nExtended IP access list WAN_FILTER\n    10 permit tcp any any established\n    20 deny ip any any (480 matches)",
+    "expected_fault": "ACL WAN_FILTER is applied in the OUT direction on Gi0/1 instead of IN, blocking new outbound connection initiation from LAN users.",
+    "osi_layer": "Layer 4",
+    "concept_tag": "ACL",
+    "severity": "High",
+    "rule_expected_flags": [
+      "ACL_WRONG_DIRECTION"
+    ],
+    "ground_truth_fix": "R1(config)# interface GigabitEthernet0/1\nR1(config-if)# no ip access-group WAN_FILTER out\nR1(config-if)# ip access-group WAN_FILTER in"
+  },
+  {
+    "case_id": "CASE-024",
+    "title": "Standard ACL Misplaced at Gateway Inbound",
+    "symptom": "A standard ACL intended to block PC-1 from Finance Server inadvertently blocks PC-1 from all network services, DNS, and Internet.",
+    "topology_note": "Standard ACL 5 placed inbound on PC-1 default gateway interface.",
+    "show_outputs": "R1# show running-config interface GigabitEthernet0/0\ninterface GigabitEthernet0/0\n ip address 192.168.1.1 255.255.255.0\n ip access-group 5 in\n!\nR1# show access-lists 5\nStandard IP access list 5\n    10 deny 192.168.1.50\n    20 permit any",
+    "expected_fault": "Standard ACL 5 placed close to source (inbound on Gi0/0) blocks host 192.168.1.50 from all network destinations because standard ACLs cannot filter by destination IP/port.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "ACL",
+    "severity": "Medium",
+    "rule_expected_flags": [
+      "STANDARD_ACL_MISPLACED_SOURCE"
+    ],
+    "ground_truth_fix": "R1(config)# interface GigabitEthernet0/0\nR1(config-if)# no ip access-group 5 in\nR1(config)# ip access-list extended FILTER_FINANCE\nR1(config-ext-nacl)# deny ip host 192.168.1.50 host 192.168.50.10\nR1(config-ext-nacl)# permit ip any any\nR1(config)# interface GigabitEthernet0/0\nR1(config-if)# ip access-group FILTER_FINANCE in"
+  },
+  {
+    "case_id": "CASE-025",
+    "title": "Missing \"ip nat inside\" on LAN Interface",
+    "symptom": "Internal LAN workstations cannot access any internet website. show ip nat translations produces zero output.",
+    "topology_note": "LAN (Gi0/0) -> R1 -> WAN (Gi0/1: 203.0.113.2).",
+    "show_outputs": "R1# show ip nat translations\n(no output)\n\nR1# show running-config interface GigabitEthernet0/0\ninterface GigabitEthernet0/0\n ip address 192.168.1.1 255.255.255.0\n duplex auto\n speed auto\n!\nR1# show running-config interface GigabitEthernet0/1\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n!\nR1# show running-config | include nat\nip nat inside source list 1 interface GigabitEthernet0/1 overload\naccess-list 1 permit 192.168.1.0 0.0.0.255",
+    "expected_fault": "Interface GigabitEthernet0/0 (LAN) is missing the ip nat inside command, so NAT translation is never triggered for outbound packets.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "NAT",
+    "severity": "Critical",
+    "rule_expected_flags": [
+      "NAT_INSIDE_INTERFACE_MISSING"
+    ],
+    "ground_truth_fix": "R1(config)# interface GigabitEthernet0/0\nR1(config-if)# ip nat inside"
+  },
+  {
+    "case_id": "CASE-026",
+    "title": "NAT Overload (PAT) Keyword Omitted from NAT Statement",
+    "symptom": "Only the very first internal PC that generates traffic can access the internet; all other computers in the office get connection timeout.",
+    "topology_note": "Branch Office with single public IP on Gi0/1 (203.0.113.2).",
+    "show_outputs": "R1# show running-config | include ip nat\nip nat inside source list 1 interface GigabitEthernet0/1\n!\nR1# show ip nat translations\nPro Inside global      Inside local       Outside local      Outside global\n--- 203.0.113.2        192.168.1.10       ---                ---\n\nR1# show ip nat statistics\nTotal active translations: 1 (0 static, 1 dynamic, 0 extended)\nOutside interfaces: GigabitEthernet0/1\nInside interfaces: GigabitEthernet0/0\nHits: 54  Misses: 120\nExpired translations: 0\nDynamic mappings:\n-- Inside Source\n access-list 1 interface GigabitEthernet0/1 ref count 1",
+    "expected_fault": "The overload keyword was omitted from the ip nat inside source list command, causing 1-to-1 dynamic NAT that exhausts the single public IP after one host.",
+    "osi_layer": "Layer 3 / 4",
+    "concept_tag": "NAT",
+    "severity": "High",
+    "rule_expected_flags": [
+      "NAT_OVERLOAD_KEYWORD_MISSING"
+    ],
+    "ground_truth_fix": "R1(config)# no ip nat inside source list 1 interface GigabitEthernet0/1\nR1(config)# ip nat inside source list 1 interface GigabitEthernet0/1 overload"
+  },
+  {
+    "case_id": "CASE-027",
+    "title": "NAT Access List Omits Secondary Internal Subnet",
+    "symptom": "Engineering department (VLAN 20: 192.168.20.0/24) has no internet access, while Sales department (VLAN 10: 192.168.10.0/24) works perfectly.",
+    "topology_note": "R1 doing NAT for multi-VLAN network.",
+    "show_outputs": "R1# show running-config | section ip nat\nip nat inside source list 1 interface GigabitEthernet0/1 overload\n!\nR1# show access-lists 1\nStandard IP access list 1\n    10 permit 192.168.10.0 0.0.0.255 (320 matches)\n\nR1# show ip interface brief | include GigabitEthernet0/0\nGigabitEthernet0/0.10  192.168.10.1    YES manual up                    up      \nGigabitEthernet0/0.20  192.168.20.1    YES manual up                    up",
+    "expected_fault": "NAT ACL 1 only permits subnet 192.168.10.0/24 and omits subnet 192.168.20.0/24.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "NAT",
+    "severity": "High",
+    "rule_expected_flags": [
+      "NAT_ACL_SUBNET_MISSING"
+    ],
+    "ground_truth_fix": "R1(config)# access-list 1 permit 192.168.20.0 0.0.0.255"
+  },
+  {
+    "case_id": "CASE-028",
+    "title": "Static NAT Translation Missing \"ip nat outside\" Interface",
+    "symptom": "External clients on the public internet cannot access internal DMZ Web Server via public IP 203.0.113.100.",
+    "topology_note": "External Internet -> R1 (Gi0/1) -> DMZ Web Server (192.168.100.10).",
+    "show_outputs": "R1# show ip nat translations\nPro Inside global      Inside local       Outside local      Outside global\n--- 203.0.113.100      192.168.100.10     ---                ---\n\nR1# show running-config interface GigabitEthernet0/1\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.0\n duplex auto\n speed auto\n!\nR1# show running-config interface GigabitEthernet0/2\ninterface GigabitEthernet0/2\n ip address 192.168.100.1 255.255.255.0\n ip nat inside\n!",
+    "expected_fault": "WAN interface GigabitEthernet0/1 is missing the ip nat outside command, preventing incoming static NAT translation lookup.",
+    "osi_layer": "Layer 3",
+    "concept_tag": "NAT",
+    "severity": "High",
+    "rule_expected_flags": [
+      "NAT_OUTSIDE_INTERFACE_MISSING"
+    ],
+    "ground_truth_fix": "R1(config)# interface GigabitEthernet0/1\nR1(config-if)# ip nat outside"
+  },
+  {
+    "case_id": "CASE-029",
+    "title": "Guest Wi-Fi Isolation Failure (Reaching Internal Subnet)",
+    "symptom": "Security audit finding: Guest Wi-Fi clients on VLAN 99 (192.168.99.0/24) are able to ping and initiate SSH connections to Internal Database Server (10.10.10.50).",
+    "topology_note": "Guest SSID (VLAN 99) -> WLC/AP -> Core Router R1 -> Internal LAN (10.10.10.0/24).",
+    "show_outputs": "R1# show ip route\nGateway of last resort is 203.0.113.1 to network 0.0.0.0\nC        10.10.10.0/24 is directly connected, GigabitEthernet0/0.10\nC        192.168.99.0/24 is directly connected, GigabitEthernet0/0.99\nS*       0.0.0.0/0 [1/0] via 203.0.113.1\n\nR1# show running-config interface GigabitEthernet0/0.99\ninterface GigabitEthernet0/0.99\n encapsulation dot1Q 99\n ip address 192.168.99.1 255.255.255.0\n!\n(No access-group configured on G0/0.99)",
+    "expected_fault": "Guest Wi-Fi subinterface G0/0.99 has no inbound ACL restricting inter-VLAN routing to internal RFC 1918 private networks (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16).",
+    "osi_layer": "Layer 3 / 4",
+    "concept_tag": "Wireless",
+    "severity": "Critical",
+    "rule_expected_flags": [
+      "GUEST_ISOLATION_FAILURE",
+      "SECURITY_UNRESTRICTED_GUEST_VLAN"
+    ],
+    "ground_truth_fix": "R1(config)# ip access-list extended GUEST_RESTRICT_ACL\nR1(config-ext-nacl)# deny ip any 10.0.0.0 0.255.255.255\nR1(config-ext-nacl)# deny ip any 172.16.0.0 0.15.255.255\nR1(config-ext-nacl)# deny ip any 192.168.0.0 0.0.255.255\nR1(config-ext-nacl)# permit ip any any\nR1(config)# interface GigabitEthernet0/0.99\nR1(config-subif)# ip access-group GUEST_RESTRICT_ACL in"
+  },
+  {
+    "case_id": "CASE-030",
+    "title": "Port Security Err-Disabled from MAC Address Violation",
+    "symptom": "When an employee plugged their personal laptop into office cubicle wall jack (SW1 Fa0/3), the link light went solid orange and link immediately died.",
+    "topology_note": "Switch SW1 port Fa0/3 with switchport port-security.",
+    "show_outputs": "SW1# show interfaces FastEthernet0/3 status\nPort      Name               Status       Vlan       Duplex  Speed Type\nFa0/3     Cubicle_4B         err-disabled 10           auto   auto 10/100BaseTX\n\nSW1# show port-security interface FastEthernet0/3\nPort Security              : Enabled\nPort Status                : Secure-shutdown\nViolation Mode             : Shutdown\nAging Time                 : 0 mins\nAging Type                 : Absolute\nSecureStatic Address Aging : Disabled\nMaximum MAC Addresses      : 1\nTotal MAC Addresses        : 1\nConfigured MAC Addresses   : 0\nSticky MAC Addresses       : 1\nLast Source Address:Vlan   : 00e0.f723.41bc:10\nSecurity Violation Count   : 1",
+    "expected_fault": "Switch port Fa0/3 transitioned into err-disabled state due to a port-security violation when a second/unrecognized MAC address was connected.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "Security",
+    "severity": "Medium",
+    "rule_expected_flags": [
+      "PORT_SECURITY_ERR_DISABLED",
+      "PORT_ERR_DISABLED"
+    ],
+    "ground_truth_fix": "SW1(config)# interface FastEthernet0/3\nSW1(config-if)# shutdown\nSW1(config-if)# clear port-security sticky interface FastEthernet0/3\nSW1(config-if)# no shutdown"
+  },
+  {
+    "case_id": "CASE-031",
+    "title": "Duplex Mismatch Causing Collisions and Degradation",
+    "symptom": "File transfers to File Server on SW1 Fa0/24 are extremely slow with frequent TCP retransmissions. Direct ping shows 15% packet loss.",
+    "topology_note": "SW1 (Fa0/24: Full Duplex 100Mbps) <---> File Server (NIC: Auto-Negotiate falling back to Half Duplex).",
+    "show_outputs": "SW1# show interfaces FastEthernet0/24\nFastEthernet0/24 is up, line protocol is up (connected)\n  Hardware is Fast Ethernet, address is 0014.a963.2918 (bia 0014.a963.2918)\n  Full-duplex, 100Mb/s, media type is 100BaseTX\n  Input flow-control is off, output flow-control is unsupported\n  542289 packets input, 49211029 bytes, 0 no buffer\n  Received 12 broadcasts (0 multicast)\n  0 runts, 0 giants, 0 throttles\n  1823 input errors, 1823 CRC, 0 frame, 0 overrun, 0 ignored\n  0 watchdog, 0 multicast, 0 pause input\n  592003 packets output, 62049921 bytes, 0 underruns\n  0 output errors, 49821 collisions, 1 interface resets\n  48190 late collision, 0 deferred, 0 lost carrier, 0 no carrier",
+    "expected_fault": "Duplex mismatch between SW1 Fa0/24 (forced Full Duplex) and Server NIC (Auto-negotiated Half Duplex), causing late collisions and frame drops.",
+    "osi_layer": "Layer 1",
+    "concept_tag": "Physical",
+    "severity": "Medium",
+    "rule_expected_flags": [
+      "DUPLEX_MISMATCH_LATE_COLLISIONS",
+      "HIGH_COLLISION_RATE"
+    ],
+    "ground_truth_fix": "SW1(config)# interface FastEthernet0/24\nSW1(config-if)# duplex auto\nSW1(config-if)# speed auto"
+  },
+  {
+    "case_id": "CASE-032",
+    "title": "Wireless SSID Mapped to Wrong Management VLAN",
+    "symptom": "IoT Temperature Sensors connected to wireless SSID \"IoT-Sensors\" receive IP addresses in Management VLAN 1 (192.168.1.x) instead of isolated IoT VLAN 40 (192.168.40.x).",
+    "topology_note": "Lightweight AP / Autonomous AP -> Switch Trunk -> Core Router.",
+    "show_outputs": "AP-1# show dot11 associations\nSSID [IoT-Sensors] :\nMAC Address      IP address      Device Name     VLAN  State\n0012.7f34.11aa   192.168.1.185   TempSensor-01   1     assoc\n0012.7f34.11ab   192.168.1.186   TempSensor-02   1     assoc\n\nAP-1# show running-config | section dot11 ssid\ndot11 ssid IoT-Sensors\n   vlan 1\n   authentication open\n   authentication key-management wpa2\n   wpa-psk ascii 7 0822455D0A16\n!\nAP-1# show running-config | section dot11 ssid IoT_Proper\ndot11 ssid Corp-Secure\n   vlan 20\n   authentication key-management wpa2",
+    "expected_fault": "Wireless SSID \"IoT-Sensors\" is mapped to default Management VLAN 1 instead of isolated IoT VLAN 40.",
+    "osi_layer": "Layer 2",
+    "concept_tag": "Wireless",
+    "severity": "High",
+    "rule_expected_flags": [
+      "WIRELESS_SSID_WRONG_VLAN"
+    ],
+    "ground_truth_fix": "AP-1(config)# dot11 ssid IoT-Sensors\nAP-1(config-ssid)# vlan 40"
+  }
+]

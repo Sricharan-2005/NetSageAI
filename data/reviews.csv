@@ -1,0 +1,145 @@
+review_id,case_id,reviewer_name,verdict,original_root_cause,corrected_root_cause,original_fix,corrected_fix,correction_rationale,responsible_ai_flag,reviewed_at
+REV-CASE-003-1787684258,CASE-003,Senior Network Engineer (Human Lead),Accepted,General configuration or connectivity discrepancy identified from show outputs.,General configuration or connectivity discrepancy identified from show outputs.,"SW1(config)# interface GigabitEthernet0/1
+SW1(config-if)# switchport trunk allowed vlan add 30
+SW1(config-if)# exit","SW1(config)# interface GigabitEthernet0/1
+SW1(config-if)# switchport trunk allowed vlan add 30
+SW1(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-004-1787684258,CASE-004,Senior Network Engineer (Human Lead),Edited,VLAN 20 is pruned or blocked by Spanning Tree on the switch trunk port Gi0/1.,"Router subinterface GigabitEthernet0/0.20 is configured with 'encapsulation dot1Q 10' instead of 'encapsulation dot1Q 20', causing tag mismatch on the Router-on-a-Stick trunk.","SW1(config)# interface GigabitEthernet0/1
+SW1(config-if)# switchport trunk allowed vlan add 20","R1(config)# interface GigabitEthernet0/0.20
+R1(config-subif)# encapsulation dot1Q 20
+R1(config-subif)# ip address 192.168.20.1 255.255.255.0","AI blamed the switch trunk allowed list, but the error was on the router subinterface encapsulation.",True,2026-08-26 00:27:38
+REV-CASE-005-1787684258,CASE-005,Senior Network Engineer (Human Lead),Accepted,"DTP Dynamic Auto Negotiation Failed: Both sides of inter-switch link configured as 'dynamic auto', causing negotiation to default to access mode instead of trunking.","DTP Dynamic Auto Negotiation Failed: Both sides of inter-switch link configured as 'dynamic auto', causing negotiation to default to access mode instead of trunking.","SW1(config)# interface FastEthernet0/24
+SW1(config-if)# switchport mode trunk
+SW1(config-if)# exit","SW1(config)# interface FastEthernet0/24
+SW1(config-if)# switchport mode trunk
+SW1(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-006-1787684258,CASE-006,Senior Network Engineer (Human Lead),Accepted,Access Port Configured in Wrong VLAN: Workstation switchport is assigned to the wrong VLAN tag.,Access Port Configured in Wrong VLAN: Workstation switchport is assigned to the wrong VLAN tag.,"SW1(config)# interface FastEthernet0/5
+SW1(config-if)# switchport access vlan 50
+SW1(config-if)# exit","SW1(config)# interface FastEthernet0/5
+SW1(config-if)# switchport access vlan 50
+SW1(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-007-1787684258,CASE-007,Senior Network Engineer (Human Lead),Accepted,Host Default Gateway Outside Local Subnet: Host IP (192.168.10.15) and Default Gateway (192.168.1.1) belong to different network subnets.,Host Default Gateway Outside Local Subnet: Host IP (192.168.10.15) and Default Gateway (192.168.1.1) belong to different network subnets.,PC-1> Set IPv4 Default Gateway to 192.168.10.1 (matching R1 G0/0 interface).,PC-1> Set IPv4 Default Gateway to 192.168.10.1 (matching R1 G0/0 interface).,AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-008-1787684258,CASE-008,Senior Network Engineer (Human Lead),Accepted,Subnet Mask Mismatch on Inter-Router Link: Inter-connected router interfaces have mismatched subnet masks (e.g. /30 vs /29).,Subnet Mask Mismatch on Inter-Router Link: Inter-connected router interfaces have mismatched subnet masks (e.g. /30 vs /29).,"R2(config)# interface GigabitEthernet0/0
+R2(config-if)# ip address 10.1.1.2 255.255.255.252
+R2(config-if)# exit","R2(config)# interface GigabitEthernet0/0
+R2(config-if)# ip address 10.1.1.2 255.255.255.252
+R2(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-009-1787684258,CASE-009,Senior Network Engineer (Human Lead),Accepted,Interface Administratively Down: GigabitEthernet0/1 is in shutdown state ('administratively down').,Interface Administratively Down: GigabitEthernet0/1 is in shutdown state ('administratively down').,"R-Branch(config)# interface GigabitEthernet0/1
+R-Branch(config-if)# no shutdown
+R-Branch(config-if)# exit","R-Branch(config)# interface GigabitEthernet0/1
+R-Branch(config-if)# no shutdown
+R-Branch(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-010-1787684258,CASE-010,Senior Network Engineer (Human Lead),Accepted,"Duplicate IP Address Detected: Duplicate IP address 192.168.10.1 detected on GigabitEthernet0/0, conflicting with MAC 0060.2f10.9902.","Duplicate IP Address Detected: Duplicate IP address 192.168.10.1 detected on GigabitEthernet0/0, conflicting with MAC 0060.2f10.9902.","1. Disconnect or re-IP rogue printer on SW1 Fa0/18 from 192.168.10.1 to 192.168.10.200.
+2. R1# clear ip arp","1. Disconnect or re-IP rogue printer on SW1 Fa0/18 from 192.168.10.1 to 192.168.10.200.
+2. R1# clear ip arp",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-011-1787684258,CASE-011,Senior Network Engineer (Human Lead),Accepted,Missing 'ip helper-address' on Router Interface: DHCP broadcast requests are not forwarded across router subinterface to centralized DHCP server.,Missing 'ip helper-address' on Router Interface: DHCP broadcast requests are not forwarded across router subinterface to centralized DHCP server.,"R1(config)# interface GigabitEthernet0/0.20
+R1(config-subif)# ip helper-address 192.168.100.10
+R1(config-subif)# exit","R1(config)# interface GigabitEthernet0/0.20
+R1(config-subif)# ip helper-address 192.168.100.10
+R1(config-subif)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-012-1787684258,CASE-012,Senior Network Engineer (Human Lead),Accepted,"DHCP Pool IP Address Exhaustion: DHCP pool address utilization has reached 100%, rejecting new client lease requests.","DHCP Pool IP Address Exhaustion: DHCP pool address utilization has reached 100%, rejecting new client lease requests.","R1(config)# ip dhcp pool CONF_ROOM
+R1(dhcp-config)# network 192.168.1.0 255.255.255.0
+R1(dhcp-config)# exit","R1(config)# ip dhcp pool CONF_ROOM
+R1(dhcp-config)# network 192.168.1.0 255.255.255.0
+R1(dhcp-config)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-013-1787684258,CASE-013,Senior Network Engineer (Human Lead),Accepted,"DHCP Excluded Address Missing Default Gateway: Default Gateway IP address was not excluded from DHCP pool, causing IP address collision with client.","DHCP Excluded Address Missing Default Gateway: Default Gateway IP address was not excluded from DHCP pool, causing IP address collision with client.","R1(config)# ip dhcp excluded-address 192.168.10.1 192.168.10.10
+R1# clear ip dhcp conflict *","R1(config)# ip dhcp excluded-address 192.168.10.1 192.168.10.10
+R1# clear ip dhcp conflict *",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-014-1787684258,CASE-014,Senior Network Engineer (Human Lead),Accepted,General configuration or connectivity discrepancy identified from show outputs.,General configuration or connectivity discrepancy identified from show outputs.,"R1(config)# ip dhcp pool OFFICE_LAN
+R1(dhcp-config)# dns-server 192.168.1.254 8.8.8.8
+R1(dhcp-config)# exit","R1(config)# ip dhcp pool OFFICE_LAN
+R1(dhcp-config)# dns-server 192.168.1.254 8.8.8.8
+R1(dhcp-config)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-015-1787684258,CASE-015,Senior Network Engineer (Human Lead),Accepted,DNS Domain Lookup Disabled Globally: Cisco IOS 'no ip domain-lookup' prevents router from resolving hostnames and FQDNs.,DNS Domain Lookup Disabled Globally: Cisco IOS 'no ip domain-lookup' prevents router from resolving hostnames and FQDNs.,R1(config)# ip domain-lookup,R1(config)# ip domain-lookup,AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-016-1787684258,CASE-016,Senior Network Engineer (Human Lead),Accepted,Missing Gateway of Last Resort (Default Route): Edge router has no default route configured ('Gateway of last resort is not set').,Missing Gateway of Last Resort (Default Route): Edge router has no default route configured ('Gateway of last resort is not set').,R1(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.1,R1(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.1,AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-017-1787684258,CASE-017,Senior Network Engineer (Human Lead),Accepted,OSPF Area ID Mismatch: OSPF neighbor adjacency blocked because connecting interfaces belong to different OSPF areas.,OSPF Area ID Mismatch: OSPF neighbor adjacency blocked because connecting interfaces belong to different OSPF areas.,"R2(config)# router ospf 1
+R2(config-router)# no network 10.0.12.0 0.0.0.3 area 1
+R2(config-router)# network 10.0.12.0 0.0.0.3 area 0
+R2(config-router)# exit","R2(config)# router ospf 1
+R2(config-router)# no network 10.0.12.0 0.0.0.3 area 1
+R2(config-router)# network 10.0.12.0 0.0.0.3 area 0
+R2(config-router)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-018-1787684258,CASE-018,Senior Network Engineer (Human Lead),Accepted,"OSPF Passive Interface on Transit Link: Transit link interface is configured as passive, suppressing OSPF Hello packet exchanges.","OSPF Passive Interface on Transit Link: Transit link interface is configured as passive, suppressing OSPF Hello packet exchanges.","R1(config)# router ospf 1
+R1(config-router)# no passive-interface GigabitEthernet0/1
+R1(config-router)# exit","R1(config)# router ospf 1
+R1(config-router)# no passive-interface GigabitEthernet0/1
+R1(config-router)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-019-1787684258,CASE-019,Senior Network Engineer (Human Lead),Rejected,The router interface GigabitEthernet0/0 is physically disconnected or experiencing high latency.,"OSPF network statement uses a standard subnet mask (255.255.255.0) instead of an inverted Cisco wildcard mask (0.0.0.255), preventing interface Gi0/0 from being activated in OSPF.","R1(config)# interface GigabitEthernet0/0
+R1(config-if)# no shutdown","R1(config)# router ospf 10
+R1(config-router)# no network 192.168.50.0 255.255.255.0 area 0
+R1(config-router)# network 192.168.50.0 0.0.0.255 area 0",AI falsely claimed physical link failure. The show command clearly revealed an inverted wildcard mask in 'router ospf 10'.,True,2026-08-26 00:27:38
+REV-CASE-020-1787684258,CASE-020,Senior Network Engineer (Human Lead),Accepted,Missing Gateway of Last Resort (Default Route): Edge router has no default route configured ('Gateway of last resort is not set').,Missing Gateway of Last Resort (Default Route): Edge router has no default route configured ('Gateway of last resort is not set').,R2(config)# ip route 192.168.10.0 255.255.255.0 10.0.0.1,R2(config)# ip route 192.168.10.0 255.255.255.0 10.0.0.1,AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-021-1787684258,CASE-021,Senior Network Engineer (Human Lead),Edited,Router R1 is missing a static route to the DMZ Web Server subnet 192.168.30.0/24.,"ACL 101 applied outbound on GigabitEthernet0/2 permits ICMP and DNS but lacks permit statements for HTTP (port 80) and HTTPS (port 443), causing packets to be dropped by the implicit deny.",R1(config)# ip route 192.168.30.0 255.255.255.0 GigabitEthernet0/2,"R1(config)# ip access-list extended 101
+R1(config-ext-nacl)# 15 permit tcp any host 192.168.30.80 eq 80
+R1(config-ext-nacl)# 16 permit tcp any host 192.168.30.80 eq 443",AI misdiagnosed a missing route. The route is directly connected; packet drops are due to ACL 101 implicit deny.,True,2026-08-26 00:27:38
+REV-CASE-022-1787684258,CASE-022,Senior Network Engineer (Human Lead),Accepted,"Inverted Wildcard Mask in ACL: Access List uses subnet mask (255.255.255.0) instead of wildcard mask (0.0.0.255), inverting match logic.","Inverted Wildcard Mask in ACL: Access List uses subnet mask (255.255.255.0) instead of wildcard mask (0.0.0.255), inverting match logic.","R1(config)# no access-list 10
+R1(config)# access-list 10 permit 192.168.10.0 0.0.0.255","R1(config)# no access-list 10
+R1(config)# access-list 10 permit 192.168.10.0 0.0.0.255",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-023-1787684258,CASE-023,Senior Network Engineer (Human Lead),Accepted,"ACL Applied in Wrong Direction on Interface: Security filter applied 'out' on WAN interface instead of 'in', blocking outbound established sessions.","ACL Applied in Wrong Direction on Interface: Security filter applied 'out' on WAN interface instead of 'in', blocking outbound established sessions.","R1(config)# interface GigabitEthernet0/1
+R1(config-if)# no ip access-group WAN_FILTER out
+R1(config-if)# ip access-group WAN_FILTER in
+R1(config-if)# exit","R1(config)# interface GigabitEthernet0/1
+R1(config-if)# no ip access-group WAN_FILTER out
+R1(config-if)# ip access-group WAN_FILTER in
+R1(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-024-1787684258,CASE-024,Senior Network Engineer (Human Lead),Accepted,Standard ACL Placed at Source Gateway Interface: Standard ACL placed inbound on source gateway blocks the host from ALL destinations instead of target subnet only.,Standard ACL Placed at Source Gateway Interface: Standard ACL placed inbound on source gateway blocks the host from ALL destinations instead of target subnet only.,"R1(config)# interface GigabitEthernet0/0
+R1(config-if)# no ip access-group 5 in
+R1(config)# ip access-list extended FILTER_FINANCE
+R1(config-ext-nacl)# deny ip host 192.168.1.50 host 192.168.50.10
+R1(config-ext-nacl)# permit ip any any
+R1(config)# interface GigabitEthernet0/0
+R1(config-if)# ip access-group FILTER_FINANCE in","R1(config)# interface GigabitEthernet0/0
+R1(config-if)# no ip access-group 5 in
+R1(config)# ip access-list extended FILTER_FINANCE
+R1(config-ext-nacl)# deny ip host 192.168.1.50 host 192.168.50.10
+R1(config-ext-nacl)# permit ip any any
+R1(config)# interface GigabitEthernet0/0
+R1(config-if)# ip access-group FILTER_FINANCE in",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-025-1787684258,CASE-025,Senior Network Engineer (Human Lead),Accepted,General configuration or connectivity discrepancy identified from show outputs.,General configuration or connectivity discrepancy identified from show outputs.,"R1(config)# interface GigabitEthernet0/0
+R1(config-if)# ip nat inside
+R1(config-if)# exit","R1(config)# interface GigabitEthernet0/0
+R1(config-if)# ip nat inside
+R1(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-026-1787684258,CASE-026,Senior Network Engineer (Human Lead),Rejected,The WAN interface GigabitEthernet0/1 has an internal hardware buffer exhaustion or bad cable.,"Missing 'overload' keyword on the NAT statement 'ip nat inside source list 1 interface GigabitEthernet0/1', causing 1-to-1 static mapping that exhausts the single public IP after one host.","R1# clear interface GigabitEthernet0/1
+R1(config)# interface GigabitEthernet0/1
+R1(config-if)# speed 1000
+R1(config-if)# duplex full","R1(config)# no ip nat inside source list 1 interface GigabitEthernet0/1
+R1(config)# ip nat inside source list 1 interface GigabitEthernet0/1 overload",AI hallucinated hardware buffer failure. The issue is textbook PAT port overload omission.,True,2026-08-26 00:27:38
+REV-CASE-027-1787684258,CASE-027,Senior Network Engineer (Human Lead),Accepted,General configuration or connectivity discrepancy identified from show outputs.,General configuration or connectivity discrepancy identified from show outputs.,R1(config)# access-list 1 permit 192.168.20.0 0.0.0.255,R1(config)# access-list 1 permit 192.168.20.0 0.0.0.255,AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-028-1787684258,CASE-028,Senior Network Engineer (Human Lead),Accepted,"Missing 'ip nat outside' on WAN Interface: WAN interface is missing 'ip nat outside', preventing external static NAT inbound translation.","Missing 'ip nat outside' on WAN Interface: WAN interface is missing 'ip nat outside', preventing external static NAT inbound translation.","R1(config)# interface GigabitEthernet0/1
+R1(config-if)# ip nat outside
+R1(config-if)# exit","R1(config)# interface GigabitEthernet0/1
+R1(config-if)# ip nat outside
+R1(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-029-1787684258,CASE-029,Senior Network Engineer (Human Lead),Accepted,Guest Wi-Fi Isolation Failure (Missing ACL): Guest VLAN interface has no inbound ACL to block inter-VLAN routing to RFC 1918 private corporate subnets.,Guest Wi-Fi Isolation Failure (Missing ACL): Guest VLAN interface has no inbound ACL to block inter-VLAN routing to RFC 1918 private corporate subnets.,"R1(config)# ip access-list extended GUEST_RESTRICT_ACL
+R1(config-ext-nacl)# deny ip any 10.0.0.0 0.255.255.255
+R1(config-ext-nacl)# deny ip any 172.16.0.0 0.15.255.255
+R1(config-ext-nacl)# deny ip any 192.168.0.0 0.0.255.255
+R1(config-ext-nacl)# permit ip any any
+R1(config)# interface GigabitEthernet0/0.99
+R1(config-subif)# ip access-group GUEST_RESTRICT_ACL in","R1(config)# ip access-list extended GUEST_RESTRICT_ACL
+R1(config-ext-nacl)# deny ip any 10.0.0.0 0.255.255.255
+R1(config-ext-nacl)# deny ip any 172.16.0.0 0.15.255.255
+R1(config-ext-nacl)# deny ip any 192.168.0.0 0.0.255.255
+R1(config-ext-nacl)# permit ip any any
+R1(config)# interface GigabitEthernet0/0.99
+R1(config-subif)# ip access-group GUEST_RESTRICT_ACL in",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-030-1787684258,CASE-030,Senior Network Engineer (Human Lead),Edited,Interface Fa0/3 was shut down by network administrator.,Port security violation triggered err-disabled state on Fa0/3 due to sticky MAC address limit (max 1).,"SW1(config)# interface FastEthernet0/3
+SW1(config-if)# no shutdown","SW1(config)# interface FastEthernet0/3
+SW1(config-if)# shutdown
+SW1(config-if)# clear port-security sticky interface FastEthernet0/3
+SW1(config-if)# no shutdown",AI's fix was incomplete; 'no shutdown' alone fails on err-disabled ports without clearing sticky violation.,True,2026-08-26 00:27:38
+REV-CASE-031-1787684258,CASE-031,Senior Network Engineer (Human Lead),Accepted,"Duplex Mismatch (High Late Collisions): Interface reports 48190 late collisions, indicating a full/half duplex mismatch with connected endpoint.","Duplex Mismatch (High Late Collisions): Interface reports 48190 late collisions, indicating a full/half duplex mismatch with connected endpoint.","SW1(config)# interface FastEthernet0/24
+SW1(config-if)# duplex auto
+SW1(config-if)# speed auto
+SW1(config-if)# exit","SW1(config)# interface FastEthernet0/24
+SW1(config-if)# duplex auto
+SW1(config-if)# speed auto
+SW1(config-if)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-032-1787684258,CASE-032,Senior Network Engineer (Human Lead),Accepted,Wireless SSID Mapped to Default Management VLAN: IoT Wireless SSID is configured in default Management VLAN 1 rather than dedicated IoT VLAN.,Wireless SSID Mapped to Default Management VLAN: IoT Wireless SSID is configured in default Management VLAN 1 rather than dedicated IoT VLAN.,"AP-1(config)# dot11 ssid IoT-Sensors
+AP-1(config-ssid)# vlan 40
+AP-1(config-ssid)# exit","AP-1(config)# dot11 ssid IoT-Sensors
+AP-1(config-ssid)# vlan 40
+AP-1(config-ssid)# exit",AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:27:38
+REV-CASE-001-1787685057,CASE-001,Senior Network Engineer (Human Lead),Accepted,,,,,AI diagnosis and remediation verified accurate against Cisco show commands and ground truth.,False,2026-08-26 00:40:57
+REV-CASE-002-1787685746,CASE-002,Senior Network Engineer (Human Lead),Rejected,,,,,AI hallucinated management IP conflict. The CDP error explicitly logged %CDP-4-NATIVE_VLAN_MISMATCH.,True,2026-08-26 00:52:26

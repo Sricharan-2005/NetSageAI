@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero-header">
+    <h1>Live Diagnostic Sandbox</h1>
+    <p>Paste custom symptoms and verbatim Cisco show-command outputs to run real-time deterministic checks and AI diagnosis.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+    <!-- Input Form -->
+    <div class="glass-panel" style="padding: 1.5rem;">
+        <h3>Input Network Diagnostic Data</h3>
+        <div class="form-group" style="margin-top: 1rem;">
+            <label>Reported Symptom</label>
+            <input type="text" class="form-control" id="sandboxSymptom" placeholder="e.g., PC gets IP 192.168.10.15 but cannot reach server in VLAN 30; gateway ping works">
+        </div>
+        <div class="form-group">
+            <label>Topology Note (Optional)</label>
+            <input type="text" class="form-control" id="sandboxTopology" placeholder="e.g., PC1 (VLAN 10) -> SW1 -> Router R1 -> Server (VLAN 30)">
+        </div>
+        <div class="form-group">
+            <label>Verbatim Cisco Show-Command Output</label>
+            <textarea class="form-control" id="sandboxShowOutputs" rows="12" placeholder="Paste outputs like:
+SW1# show interfaces FastEthernet0/1 switchport
+Access Mode VLAN: 10 (inactive)
+
+R1# show ip route
+Gateway of last resort is not set
+..."></textarea>
+        </div>
+        <div style="display: flex; gap: 1rem;">
+            <button class="btn btn-primary" id="btnRunDiagnosis" onclick="runSandboxDiagnosis()" style="flex: 1;">Run NetSage AI Diagnosis</button>
+            <button class="btn btn-outline" onclick="loadSampleCase()">Load Sample Broken Case</button>
+        </div>
+    </div>
+
+    <!-- Output Panel -->
+    <div class="glass-panel" style="padding: 1.5rem;" id="sandboxResultsContainer">
+        <h3>Diagnostic Results &amp; Recommendations</h3>
+        
+        <div style="margin-top: 1.25rem;">
+            <h4>Deterministic Rule Engine Findings</h4>
+            <div id="ruleFindingsBox" style="margin-top: 0.5rem; color: var(--text-secondary);">
+                Awaiting diagnosis input...
+            </div>
+        </div>
+
+        <div style="margin-top: 1.5rem;">
+            <h4>AI Diagnostic Assessment</h4>
+            <div id="aiDiagnosisBox" style="margin-top: 0.5rem; color: var(--text-secondary);">
+                Awaiting diagnosis input...
+            </div>
+        </div>
+
+        <div style="margin-top: 1.5rem;">
+            <h4>Evidence-Backed Cisco CLI Fix</h4>
+            <pre class="cli-box" id="remediationCliBox" style="margin-top: 0.5rem;">Awaiting diagnosis input...</pre>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadSampleCase() {
+    document.getElementById('sandboxSymptom').value = 'PC gets IP but cannot reach server in VLAN 30; gateway ping works';
+    document.getElementById('sandboxTopology').value = 'PC1 (VLAN 10: 192.168.10.50) -> SW1 (Trunk Gi0/1) -> Router R1 (Subinterfaces G0/0.10, G0/0.30) -> Server (192.168.30.80)';
+    document.getElementById('sandboxShowOutputs').value = `R1# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0.10  192.168.10.1    YES manual up                    up      
+GigabitEthernet0/0.30  192.168.30.1    YES manual up                    up      
+
+R1# show access-lists 101
+Extended IP access list 101
+    10 permit icmp any any (14 matches)
+    20 permit udp any any eq domain (8 matches)
+    (implicit deny ip any any matches: 42)
+
+R1# show ip interface GigabitEthernet0/0.30
+GigabitEthernet0/0.30 is up, line protocol is up
+  Internet address is 192.168.30.1/24
+  Outgoing access list is 101
+  Inbound access list is not set`;
+}
+</script>
+{% endblock %}

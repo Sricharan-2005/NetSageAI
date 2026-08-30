@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div style="margin-bottom: 1.5rem;">
+    <a href="/cases" class="btn btn-outline">&larr; Back to Cases</a>
+</div>
+
+<div class="hero-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
+    <div>
+        <h1>{{ case.case_id }}: {{ case.title }}</h1>
+        <p><span class="badge badge-medium">{{ case.concept_tag }}</span> &nbsp; <span class="badge badge-{{ case.severity|lower }}">{{ case.severity }}</span> &nbsp; <span class="badge badge-low">{{ case.osi_layer }}</span></p>
+    </div>
+    {% if review %}
+        <span class="badge badge-{{ review.verdict|lower }}" style="font-size: 1rem; padding: 0.5rem 1rem;">Human Verdict: {{ review.verdict }}</span>
+    {% endif %}
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+    <!-- Left Column: Case Information & Show Outputs -->
+    <div class="glass-panel" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+        <div>
+            <h3>Reported Symptom</h3>
+            <p style="color: #e2e8f0; margin-top: 0.35rem;">{{ case.symptom }}</p>
+        </div>
+
+        <div>
+            <h3>Topology Note</h3>
+            <p style="color: var(--text-secondary); margin-top: 0.35rem;">{{ case.topology_note }}</p>
+        </div>
+
+        <div>
+            <h3>Cisco Show-Command Outputs</h3>
+            <pre class="cli-box" style="max-height: 380px;">{{ case.show_outputs }}</pre>
+        </div>
+
+        <div>
+            <h3>Ground Truth Expected Fault</h3>
+            <div style="padding: 0.75rem; background: rgba(0,0,0,0.3); border-left: 3px solid var(--accent-cyan); border-radius: 4px;">
+                <p><strong>Expected:</strong> {{ case.expected_fault }}</p>
+                <p style="margin-top: 0.4rem;"><strong>Verified CLI Fix:</strong></p>
+                <pre class="cli-box" style="margin-top: 0.25rem; font-size: 0.8rem;">{{ case.ground_truth_fix }}</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Deterministic Rule Checks + AI Output + Human Review Form -->
+    <div class="glass-panel" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+        <div>
+            <h3>Deterministic Rule Checker</h3>
+            {% if rule_res.total_violations > 0 %}
+                {% for v in rule_res.violations %}
+                <div style="margin-top: 0.5rem; padding: 0.75rem; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px;">
+                    <strong>[{{ v.rule_id }}] {{ v.title }}</strong> ({{ v.severity }} - {{ v.osi_layer }})<br>
+                    <span style="color: var(--text-secondary);">Finding:</span> {{ v.finding }}<br>
+                    <span style="color: var(--accent-cyan);">Remediation:</span> {{ v.recommendation }}
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="badge badge-accepted" style="margin-top: 0.5rem;">No deterministic violations found</div>
+            {% endif %}
+        </div>
+
+        <div>
+            <h3>NetSage AI Diagnosis</h3>
+            <div style="padding: 1rem; background: rgba(0,0,0,0.25); border-radius: 8px; border: 1px solid var(--border-color); margin-top: 0.5rem;">
+                <p><strong>Root Cause:</strong> {{ ai_diag.root_cause }}</p>
+                <div style="display: flex; gap: 0.5rem; margin: 0.5rem 0;">
+                    <span class="badge badge-{{ ai_diag.confidence|lower }}">Confidence: {{ ai_diag.confidence }}</span>
+                    <span class="badge badge-low">{{ ai_diag.osi_layer }}</span>
+                </div>
+                <p style="color: var(--text-secondary); font-size: 0.85rem;">{{ ai_diag.confidence_rationale }}</p>
+                <p style="margin-top: 0.5rem;"><strong>Proposed Fix:</strong></p>
+                <pre class="cli-box" style="margin-top: 0.25rem;">{% if ai_diag.fix_steps is string %}{{ ai_diag.fix_steps }}{% else %}{{ ai_diag.fix_steps|join('\n') }}{% endif %}</pre>
+            </div>
+        </div>
+
+        <!-- Human Review Form -->
+        <div>
+            <h3>Human-in-the-Loop Review</h3>
+            <form onsubmit="submitReview(event)" style="margin-top: 0.75rem;">
+                <input type="hidden" id="reviewCaseId" value="{{ case.case_id }}">
+                <div class="form-group">
+                    <label>Reviewer Verdict</label>
+                    <select class="form-control" id="reviewVerdict">
+                        <option value="Accepted" {% if review and review.verdict == 'Accepted' %}selected{% endif %}>Accepted (AI Diagnosis &amp; Fix are Valid)</option>
+                        <option value="Edited" {% if review and review.verdict == 'Edited' %}selected{% endif %}>Edited (AI was Incomplete or Suboptimal)</option>
+                        <option value="Rejected" {% if review and review.verdict == 'Rejected' %}selected{% endif %}>Rejected (AI was Wrong / Hallucinated)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Reviewer Name</label>
+                    <input type="text" class="form-control" id="reviewerName" value="{{ review.reviewer_name if review else 'Senior Network Engineer' }}">
+                </div>
+                <div class="form-group">
+                    <label>Corrected Root Cause (if Edited/Rejected)</label>
+                    <textarea class="form-control" id="reviewCorrectedCause" rows="2">{{ review.corrected_root_cause if review else ai_diag.root_cause }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Approved Cisco Remediation Commands</label>
+                    <textarea class="form-control" id="reviewCorrectedFix" rows="3">{{ review.corrected_fix if review else (ai_diag.fix_steps|join('\n') if ai_diag.fix_steps is sequence and ai_diag.fix_steps is not string else ai_diag.fix_steps) }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Review Rationale / Notes</label>
+                    <textarea class="form-control" id="reviewRationale" rows="2">{{ review.correction_rationale if review else 'Verified against show commands.' }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-success" style="width: 100%;">Save Human Review Sign-Off</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

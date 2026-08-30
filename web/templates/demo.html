@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}NetSage AI | Lab Walkthrough{% endblock %}
+{% block heading %}Packet Tracer Lab 01: Multi-VLAN Gateway &amp; NAT Walkthrough{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">5-Step Diagnostic &amp; Remediation Lifecycle</span>
+    </div>
+    <div class="card-body">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+            <!-- Left: Problem & Rules -->
+            <div>
+                <h4 style="margin-bottom: 0.5rem; color: #38bdf8;">Step 1 &amp; 2: Broken State &amp; Automated Analysis</h4>
+                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 0.75rem;">
+                    In this lab, PC-1 (Sales VLAN 10) and PC-2 (Engineering VLAN 20) fail to reach each other or the ISP (203.0.113.1).
+                </p>
+
+                <div style="margin-bottom: 0.75rem;">
+                    <strong>Deterministic Rule Engine Detected:</strong>
+                    <ul style="margin-left: 1.25rem; font-size: 12px; color: #fbbf24; margin-top: 0.25rem;">
+                        <li><code>RULE-VLAN-MISSING-DB</code>: VLAN 10 missing in SW1 database</li>
+                        <li><code>RULE-ROAS-ENCAP-MISMATCH</code>: Subinterface G0/0.20 has tag 10 instead of 20</li>
+                        <li><code>RULE-NAT-INSIDE-MISSING</code>: Subinterfaces lack <code>ip nat inside</code></li>
+                        <li><code>RULE-MISSING-DEFAULT-ROUTE</code>: Gateway of last resort not configured on R1</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <strong>Broken Router R1 Configuration:</strong>
+                    <pre class="terminal-box" style="margin-top: 0.25rem;">interface GigabitEthernet0/0.20
+ encapsulation dot1Q 10   <-- FAULT: tag 10 instead of 20
+ ip address 192.168.20.1 255.255.255.0
+!
+(Missing: 'ip route 0.0.0.0 0.0.0.0 203.0.113.1')
+(Missing: 'ip nat inside' on LAN subinterfaces)</pre>
+                </div>
+            </div>
+
+            <!-- Right: Human Review & Fix -->
+            <div>
+                <h4 style="margin-bottom: 0.5rem; color: #34d399;">Step 3, 4 &amp; 5: Human Sign-Off &amp; Verification</h4>
+                
+                <div style="padding: 0.75rem; background: rgba(0,0,0,0.2); border-radius: 6px; margin-bottom: 0.75rem;">
+                    <strong>Human Lead Review Verdict:</strong> <span class="badge badge-accepted">Accepted</span>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-top: 0.2rem;">
+                        Verified that 802.1Q subinterface tag and static default route must be fixed in unison without bouncing trunk links.
+                    </p>
+                </div>
+
+                <div style="margin-bottom: 0.75rem;">
+                    <strong>Approved Remediation Script:</strong>
+                    <pre class="terminal-box" style="margin-top: 0.25rem;">SW1(config)# vlan 10
+SW1(config-vlan)# name SALES
+SW1(config-vlan)# exit
+
+R1(config)# interface GigabitEthernet0/0.20
+R1(config-subif)# encapsulation dot1Q 20
+R1(config-subif)# ip address 192.168.20.1 255.255.255.0
+R1(config-subif)# ip nat inside
+R1(config)# interface GigabitEthernet0/0.10
+R1(config-subif)# ip nat inside
+R1(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.1</pre>
+                </div>
+
+                <div style="padding: 0.75rem; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px;">
+                    <strong style="color: #34d399;">Post-Fix Verification Result:</strong>
+                    <div style="font-size: 12px; margin-top: 0.25rem;">
+                        ✔ <code>ping 192.168.10.1</code> &rarr; <strong>100% Success</strong><br>
+                        ✔ <code>ping 192.168.20.50</code> &rarr; <strong>100% Inter-VLAN Routing</strong><br>
+                        ✔ <code>ping 203.0.113.1</code> &rarr; <strong>100% NAT &amp; Internet Access</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}NetSage AI | Diagnostic Studio{% endblock %}
+{% block heading %}Diagnostic Studio &amp; Real-Time Triage{% endblock %}
+
+{% block content %}
+<div class="workbench-grid">
+    <!-- Left Column: Input, Case Loader, Show Commands -->
+    <div class="workbench-column">
+        <!-- Quick Case Selector -->
+        <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+                <span class="card-title">1. Select Case or Enter Data</span>
+                <span style="font-size: 11px; color: var(--text-muted);">Quick-load preset</span>
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Load Troubleshooting Case</label>
+                    <select class="form-control" id="caseSelector" onchange="loadCaseIntoWorkbench(this.value)">
+                        <option value="">-- Choose from 32 Lab Cases --</option>
+                        {% for c in cases %}
+                        <option value="{{ c.case_id }}">{{ c.case_id }}: {{ c.title }} ({{ c.concept_tag }} - {{ c.severity }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Reported Network Symptom</label>
+                    <input type="text" class="form-control" id="wbSymptom" placeholder="e.g. PC gets IP but cannot ping default gateway...">
+                    <input type="hidden" id="wbCaseId" value="CASE-001">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Network Topology Note</label>
+                    <input type="text" class="form-control" id="wbTopology" placeholder="e.g. PC1 (VLAN 10) -> SW1 -> Router R1 (G0/0.10)...">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">Verbatim Cisco Show-Command Output</label>
+                    <textarea class="form-control" id="wbShowOutputs" rows="9" placeholder="Paste Cisco outputs (show ip int brief, show ip route, show vlan brief, show access-lists, show running-config)..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn btn-primary" id="btnRunDiagnose" onclick="runWorkbenchDiagnosis()" style="width: 100%; padding: 0.65rem;">
+            ⚡ Run NetSage AI Diagnosis
+        </button>
+    </div>
+
+    <!-- Right Column: Rule Checker, AI Assessment, Remediation & Human Review -->
+    <div class="workbench-column">
+        <!-- Rule Checker Card -->
+        <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+                <span class="card-title">2. Deterministic Rule Checks</span>
+                <span class="badge badge-low" id="ruleCheckBadge">Python Engine</span>
+            </div>
+            <div class="card-body" id="wbRuleFindings">
+                <span style="color: var(--text-muted); font-size: 12px;">Select a case or paste show commands and click Diagnose.</span>
+            </div>
+        </div>
+
+        <!-- AI Diagnosis Card -->
+        <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+                <span class="card-title">3. AI Diagnosis (Structured JSON)</span>
+            </div>
+            <div class="card-body" id="wbAiDiagnosis">
+                <span style="color: var(--text-muted); font-size: 12px;">AI root cause, confidence score, and OSI layer will appear here.</span>
+            </div>
+        </div>
+
+        <!-- CLI Remediation Card -->
+        <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+                <span class="card-title">4. Evidence-Backed Cisco CLI Remediation</span>
+                <button class="btn btn-outline btn-sm" onclick="copyCliFix()">📋 Copy</button>
+            </div>
+            <div class="card-body" style="padding: 0.75rem;">
+                <pre class="terminal-box" id="wbCliFix">! Cisco CLI fix steps will be generated here...</pre>
+            </div>
+        </div>
+
+        <!-- Human Review Action Bar -->
+        <div class="card" style="margin-bottom: 0;">
+            <div class="card-header">
+                <span class="card-title">5. Human-in-the-Loop Review Sign-Off</span>
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Reviewer Adjustment / Ground-Truth Notes</label>
+                    <input type="text" class="form-control" id="revNotes" placeholder="Optional notes for review log...">
+                    <input type="hidden" id="revRootCause" value="">
+                    <input type="hidden" id="revFixSteps" value="">
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn btn-success" onclick="submitWorkbenchReview('Accepted')" style="flex: 1;">
+                        ✔ Accept Diagnosis
+                    </button>
+                    <button class="btn btn-warning" onclick="submitWorkbenchReview('Edited')" style="flex: 1;">
+                        ✏ Edit / Adjust
+                    </button>
+                    <button class="btn btn-danger" onclick="submitWorkbenchReview('Rejected')" style="flex: 1;">
+                        ✖ Reject
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        loadCaseIntoWorkbench('CASE-001');
+    });
+</script>
+{% endblock %}

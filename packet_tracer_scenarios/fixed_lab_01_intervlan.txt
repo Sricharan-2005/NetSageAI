@@ -1,0 +1,61 @@
+! ==============================================================================
+! Cisco Packet Tracer Lab 01: Multi-VLAN Enterprise Gateway (VERIFIED WORKING STATE)
+! Tested and verified in Cisco Packet Tracer 8.x
+! ==============================================================================
+
+! --- SWITCH SW1 FIXED CONFIG ---
+hostname SW1
+!
+vlan 10
+ name SALES
+!
+vlan 20
+ name ENGINEERING
+!
+interface FastEthernet0/1
+ switchport access vlan 10
+ switchport mode access
+ no shutdown
+!
+interface FastEthernet0/2
+ switchport access vlan 20
+ switchport mode access
+ no shutdown
+!
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk allowed vlan 1,10,20
+ switchport trunk native vlan 1
+ no shutdown
+!
+
+! --- ROUTER R1 FIXED CONFIG ---
+hostname R1
+!
+interface GigabitEthernet0/0
+ no ip address
+ duplex auto
+ speed auto
+ no shutdown
+!
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip nat inside
+!
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20   <-- FIXED: Correct dot1Q tag for VLAN 20
+ ip address 192.168.20.1 255.255.255.0
+ ip nat inside
+!
+interface GigabitEthernet0/1
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ duplex auto
+ speed auto
+ no shutdown
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.1   <-- FIXED: Default gateway route added
+!
+ip nat inside source list 1 interface GigabitEthernet0/1 overload
+access-list 1 permit 192.168.0.0 0.0.255.255

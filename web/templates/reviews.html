@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}NetSage AI | Review Desk{% endblock %}
+{% block heading %}Human Review Desk &amp; Oversight Queue{% endblock %}
+
+{% block content %}
+<!-- Top Summary Metrics -->
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem;">
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-body">
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Total Evaluated</div>
+            <div style="font-size: 24px; font-weight: 700;">{{ metrics.reviewed_count }} / {{ metrics.total_cases }}</div>
+        </div>
+    </div>
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-body">
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Accepted by Human</div>
+            <div style="font-size: 24px; font-weight: 700; color: #34d399;">{{ metrics.accepted_count }} ({{ metrics.agreement_rate }}%)</div>
+        </div>
+    </div>
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-body">
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Edited by Human</div>
+            <div style="font-size: 24px; font-weight: 700; color: #fbbf24;">{{ metrics.edited_count }}</div>
+        </div>
+    </div>
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-body">
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Rejected by Human</div>
+            <div style="font-size: 24px; font-weight: 700; color: #f87171;">{{ metrics.rejected_count }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Review Log Table -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">Human Sign-Off Log (Persisted in reviews.csv)</span>
+    </div>
+    <div class="card-body">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Case ID</th>
+                        <th>Verdict</th>
+                        <th>Reviewer</th>
+                        <th>Corrected Root Cause / Evaluation Rationale</th>
+                        <th>Timestamp</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in cases %}
+                    {% set rev = reviews_map.get(c.case_id) %}
+                    <tr>
+                        <td><strong>{{ c.case_id }}</strong></td>
+                        <td>
+                            {% if rev %}
+                                <span class="badge badge-{{ rev.verdict|lower }}">{{ rev.verdict }}</span>
+                            {% else %}
+                                <span class="badge badge-pending">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ rev.reviewer_name if rev else 'Lead Engineer' }}</td>
+                        <td style="font-size: 12px; color: var(--text-muted); max-width: 450px;">
+                            {{ rev.correction_rationale if rev else 'Awaiting review in Diagnostic Studio...' }}
+                        </td>
+                        <td style="font-size: 11px; color: var(--text-dark);">{{ rev.reviewed_at if rev else '-' }}</td>
+                        <td>
+                            <a href="/" class="btn btn-outline btn-sm">Edit Review</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

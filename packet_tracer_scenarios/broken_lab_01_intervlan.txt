@@ -1,0 +1,64 @@
+! ==============================================================================
+! Cisco Packet Tracer Lab 01: Multi-VLAN Enterprise Gateway (BROKEN STATE)
+! Topology:
+!   - PC-1 (VLAN 10 - Sales: 192.168.10.50/24, GW: 192.168.10.1) -> Switch SW1 (Fa0/1)
+!   - PC-2 (VLAN 20 - Eng:   192.168.20.50/24, GW: 192.168.20.1) -> Switch SW1 (Fa0/2)
+!   - Switch SW1 (Trunk Gi0/1) -> Router R1 (Trunk Gi0/0)
+!   - Router R1 (WAN Gi0/1: 203.0.113.2/30) -> ISP Server (203.0.113.1)
+!
+! FAULTS INJECTED:
+!   1. SW1: VLAN 10 missing from VLAN database (Access port Fa0/1 inactive)
+!   2. R1:  Subinterface G0/0.20 has 'encapsulation dot1Q 10' instead of 'dot1Q 20'
+!   3. R1:  LAN interface G0/0 missing 'ip nat inside'
+!   4. R1:  Missing default static route (0.0.0.0 0.0.0.0) to ISP 203.0.113.1
+! ==============================================================================
+
+! --- SWITCH SW1 BROKEN CONFIG ---
+hostname SW1
+!
+! (Notice: VLAN 10 is NOT created in VLAN database)
+vlan 20
+ name ENGINEERING
+!
+interface FastEthernet0/1
+ switchport access vlan 10
+ switchport mode access
+!
+interface FastEthernet0/2
+ switchport access vlan 20
+ switchport mode access
+!
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk native vlan 1
+!
+
+! --- ROUTER R1 BROKEN CONFIG ---
+hostname R1
+!
+interface GigabitEthernet0/0
+ no ip address
+ duplex auto
+ speed auto
+ no shutdown
+!
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+!
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 10   <-- FAULT: Mismatched dot1Q tag (10 instead of 20)
+ ip address 192.168.20.1 255.255.255.0
+!
+interface GigabitEthernet0/1
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ duplex auto
+ speed auto
+ no shutdown
+!
+ip nat inside source list 1 interface GigabitEthernet0/1 overload
+access-list 1 permit 192.168.0.0 0.0.255.255
+!
+! (FAULT: Missing 'ip route 0.0.0.0 0.0.0.0 203.0.113.1')
+! (FAULT: Missing 'ip nat inside' on G0/0 or subinterfaces)

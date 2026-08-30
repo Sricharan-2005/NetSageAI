@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}NetSage AI | Case Library{% endblock %}
+{% block heading %}Troubleshooting Case Library (32 Lab Scenarios){% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <!-- Filter & Search Controls -->
+        <div class="filter-bar">
+            <div class="pill-group">
+                <button class="pill-btn active" onclick="filterCaseTable('ALL')">All (32)</button>
+                <button class="pill-btn" onclick="filterCaseTable('VLAN')">VLAN (6)</button>
+                <button class="pill-btn" onclick="filterCaseTable('GATEWAY')">Gateway (4)</button>
+                <button class="pill-btn" onclick="filterCaseTable('DHCP')">DHCP (5)</button>
+                <button class="pill-btn" onclick="filterCaseTable('DNS')">DNS (2)</button>
+                <button class="pill-btn" onclick="filterCaseTable('ROUTING')">Routing (5)</button>
+                <button class="pill-btn" onclick="filterCaseTable('ACL')">ACL (4)</button>
+                <button class="pill-btn" onclick="filterCaseTable('NAT')">NAT (4)</button>
+                <button class="pill-btn" onclick="filterCaseTable('WIRELESS')">Wireless / Sec (4)</button>
+            </div>
+            <input type="text" class="form-control" style="width: 250px;" placeholder="Search cases..." onkeyup="searchCaseTable(this.value)">
+        </div>
+
+        <!-- Cases Table -->
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Fault Scenario</th>
+                        <th>Domain</th>
+                        <th>OSI Layer</th>
+                        <th>Severity</th>
+                        <th>Review Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in cases %}
+                    {% set rev = reviews_map.get(c.case_id) %}
+                    <tr class="case-table-row" data-concept="{{ c.concept_tag }}">
+                        <td><strong>{{ c.case_id }}</strong></td>
+                        <td>
+                            <div style="font-weight: 600;">{{ c.title }}</div>
+                            <div style="font-size: 11px; color: var(--text-muted);">{{ c.symptom }}</div>
+                        </td>
+                        <td><span class="badge badge-medium">{{ c.concept_tag }}</span></td>
+                        <td>{{ c.osi_layer }}</td>
+                        <td><span class="badge badge-{{ c.severity|lower }}">{{ c.severity }}</span></td>
+                        <td>
+                            {% if rev %}
+                                <span class="badge badge-{{ rev.verdict|lower }}">{{ rev.verdict }}</span>
+                            {% else %}
+                                <span class="badge badge-pending">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="/" onclick="localStorage.setItem('activeCase', '{{ c.case_id }}')" class="btn btn-secondary btn-sm">
+                                Open in Studio &rarr;
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

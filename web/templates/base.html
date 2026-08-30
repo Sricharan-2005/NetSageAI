@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="indigo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}NetSage AI | Cisco Network Diagnostics{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-logo">NS</div>
+                <div>
+                    <div class="brand-title">NetSage AI</div>
+                    <span class="brand-subtitle">Cisco Lab Troubleshooter</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="/" class="nav-item {% if request.path == '/' %}active{% endif %}">
+                    <span class="nav-icon">⚡</span>
+                    <span>Diagnostic Studio</span>
+                </a>
+                <a href="/cases" class="nav-item {% if request.path == '/cases' %}active{% endif %}">
+                    <span class="nav-icon">📁</span>
+                    <span>Case Library (32)</span>
+                </a>
+                <a href="/reviews" class="nav-item {% if request.path == '/reviews' %}active{% endif %}">
+                    <span class="nav-icon">🛡️</span>
+                    <span>Review Desk</span>
+                </a>
+                <a href="/responsible-ai" class="nav-item {% if request.path == '/responsible-ai' %}active{% endif %}">
+                    <span class="nav-icon">⚖️</span>
+                    <span>Responsible AI</span>
+                </a>
+                <a href="/demo" class="nav-item {% if request.path == '/demo' %}active{% endif %}">
+                    <span class="nav-icon">🧪</span>
+                    <span>Lab Walkthrough</span>
+                </a>
+                <a href="/analytics" class="nav-item {% if request.path == '/analytics' %}active{% endif %}">
+                    <span class="nav-icon">📊</span>
+                    <span>Analytics</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div style="display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem;">
+                    <div class="status-dot"></div>
+                    <strong style="color: var(--text-main);">Human-in-the-Loop</strong>
+                </div>
+                <span>Safety Review Active</span>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-wrapper">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-title-area">
+                    <span class="page-heading">{% block heading %}Diagnostic Studio{% endblock %}</span>
+                </div>
+                <div class="header-stats">
+                    <!-- Live Theme Switcher -->
+                    <div class="theme-picker">
+                        <span>🎨 Theme:</span>
+                        <select id="themeSelector" onchange="changeAppTheme(this.value)">
+                            <option value="indigo">Violet &amp; Indigo (Default)</option>
+                            <option value="emerald">Emerald &amp; Mint</option>
+                            <option value="ocean">Oceanic Teal</option>
+                            <option value="light">Enterprise Light</option>
+                        </select>
+                    </div>
+
+                    <div class="stat-pill">
+                        <span>Dataset:</span> <strong>32 Cases</strong>
+                    </div>
+                    <div class="stat-pill">
+                        <span>AI Agreement:</span> <strong style="color: #34d399;">81.2%</strong>
+                    </div>
+                    <a href="/demo" class="btn btn-primary btn-sm">▶ Broken Lab Demo</a>
+                </div>
+            </header>
+
+            <!-- Page Body -->
+            <section class="content-body">
+                {% block content %}{% endblock %}
+            </section>
+        </main>
+    </div>
+
+    <div class="toast-notice" id="appToast">Notification message</div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script>
+        // Init theme from localStorage
+        const savedTheme = localStorage.getItem('netsage_theme') || 'indigo';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        const themeSelect = document.getElementById('themeSelector');
+        if (themeSelect) themeSelect.value = savedTheme;
+
+        function changeAppTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('netsage_theme', theme);
+            showToast('Theme updated to: ' + theme, 'info');
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

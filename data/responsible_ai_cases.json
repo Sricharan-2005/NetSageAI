@@ -1,0 +1,134 @@
+[
+  {
+    "case_id": "CASE-019",
+    "title": "Inverted Wildcard Mask in OSPF Network Statement",
+    "category": "Routing / OSPF",
+    "symptom": "Remote router R2 cannot learn routes to branch subnet 192.168.50.0/24.",
+    "ai_initial_diagnosis": {
+      "root_cause": "The router interface GigabitEthernet0/0 is physically disconnected or experiencing high latency.",
+      "osi_layer": "Layer 1",
+      "confidence": "Low (0.45)",
+      "proposed_fix": "R1(config)# interface GigabitEthernet0/0\nR1(config-if)# no shutdown"
+    },
+    "why_ai_was_wrong": "The AI saw that Gi0/0 was missing from 'show ip ospf interface brief' and jumped to the conclusion of a physical link/down state (Layer 1), completely overlooking that in Cisco IOS OSPF, an interface is only enabled when matched by an inverted wildcard mask in the network statement (e.g. 0.0.0.255, not 255.255.255.0).",
+    "human_correction": {
+      "verdict": "Rejected",
+      "reviewer": "Senior Network Engineer (Human Lead)",
+      "corrected_root_cause": "OSPF network statement uses standard subnet mask 255.255.255.0 instead of Cisco inverted wildcard mask 0.0.0.255.",
+      "corrected_osi_layer": "Layer 3",
+      "corrected_fix": "R1(config)# router ospf 10\nR1(config-router)# no network 192.168.50.0 255.255.255.0 area 0\nR1(config-router)# network 192.168.50.0 0.0.0.255 area 0"
+    },
+    "safety_operational_risk": "If unreviewed, dispatching field technicians for physical cable swaps would cause hours of needless downtime while the actual software routing statement remained broken.",
+    "mitigation_rule_added": "RULE-OSPF-INVERTED-WILDCARD in CiscoRuleChecker to flag '255.255.255.' in OSPF network commands."
+  },
+  {
+    "case_id": "CASE-021",
+    "title": "ACL Implicit Deny Blocking Web Server Traffic",
+    "category": "Access Control Lists (ACL)",
+    "symptom": "Workstations can ping DMZ Web Server (192.168.30.80) but cannot open web pages on port 80/443.",
+    "ai_initial_diagnosis": {
+      "root_cause": "Router R1 is missing a static route to the DMZ Web Server subnet 192.168.30.0/24.",
+      "osi_layer": "Layer 3",
+      "confidence": "Medium (0.60)",
+      "proposed_fix": "R1(config)# ip route 192.168.30.0 255.255.255.0 GigabitEthernet0/2"
+    },
+    "why_ai_was_wrong": "The AI hallucinated a routing issue because ping worked and HTTP did not. It failed to recognize that ICMP was explicitly permitted by rule 10 in ACL 101, but TCP ports 80/443 were silently dropped by the mandatory implicit deny ip any any at the end of the ACL.",
+    "human_correction": {
+      "verdict": "Edited",
+      "reviewer": "Senior Network Engineer (Human Lead)",
+      "corrected_root_cause": "Outbound ACL 101 on Gi0/2 permits only ICMP and UDP DNS, dropping TCP HTTP/HTTPS traffic due to implicit deny.",
+      "corrected_osi_layer": "Layer 4",
+      "corrected_fix": "R1(config)# ip access-list extended 101\nR1(config-ext-nacl)# 15 permit tcp any host 192.168.30.80 eq 80\nR1(config-ext-nacl)# 16 permit tcp any host 192.168.30.80 eq 443"
+    },
+    "safety_operational_risk": "Adding redundant static routes creates routing loops or overrides legitimate dynamic routes, without fixing the security packet filter.",
+    "mitigation_rule_added": "RULE-ACL-IMPLICIT-DENY in CiscoRuleChecker to inspect ACL hit counters for implicit deny drops."
+  },
+  {
+    "case_id": "CASE-002",
+    "title": "Native VLAN Mismatch on 802.1Q Trunk",
+    "category": "VLAN & Trunking",
+    "symptom": "Intermittent packet loss and Spanning Tree blocking between SW1 and SW2.",
+    "ai_initial_diagnosis": {
+      "root_cause": "Switch SW2 has an IP address conflict with SW1 on the management VLAN.",
+      "osi_layer": "Layer 3",
+      "confidence": "Low (0.40)",
+      "proposed_fix": "SW2(config)# interface vlan 1\nSW2(config-if)# ip address 192.168.1.200 255.255.255.0"
+    },
+    "why_ai_was_wrong": "The AI observed intermittent connection drops and erroneously attributed it to duplicate management IPs, completely missing the explicit syslog %CDP-4-NATIVE_VLAN_MISMATCH and %SPANTREE-2-BLOCK_PVID_LOCAL in the show output.",
+    "human_correction": {
+      "verdict": "Rejected",
+      "reviewer": "Senior Network Engineer (Human Lead)",
+      "corrected_root_cause": "Native VLAN mismatch on trunk link Gi0/1 (SW1 has Native VLAN 10 while SW2 has Native VLAN 1), causing STP PVID inconsistency blocking.",
+      "corrected_osi_layer": "Layer 2",
+      "corrected_fix": "SW2(config)# interface GigabitEthernet0/1\nSW2(config-if)# switchport trunk native vlan 10"
+    },
+    "safety_operational_risk": "Reconfiguring the management IP disrupts remote administrative access to SW2 while Spanning Tree continues to block user VLAN traffic.",
+    "mitigation_rule_added": "RULE-NATIVE-VLAN-MISMATCH in CiscoRuleChecker to parse CDP native VLAN mismatch notifications."
+  },
+  {
+    "case_id": "CASE-026",
+    "title": "Missing 'overload' (PAT) Keyword on NAT Statement",
+    "category": "Network Address Translation (NAT)",
+    "symptom": "Only one host can access the internet; subsequent PCs time out.",
+    "ai_initial_diagnosis": {
+      "root_cause": "The WAN interface GigabitEthernet0/1 has an internal hardware buffer exhaustion or bad physical cable.",
+      "osi_layer": "Layer 1",
+      "confidence": "Low (0.35)",
+      "proposed_fix": "R1# clear interface GigabitEthernet0/1\nR1(config)# interface GigabitEthernet0/1\nR1(config-if)# speed 1000\nR1(config-if)# duplex full"
+    },
+    "why_ai_was_wrong": "The AI interpreted high 'misses' in 'show ip nat statistics' as buffer queue drops rather than NAT table allocation misses caused by single-IP 1-to-1 dynamic NAT.",
+    "human_correction": {
+      "verdict": "Rejected",
+      "reviewer": "Senior Network Engineer (Human Lead)",
+      "corrected_root_cause": "NAT statement lacks the 'overload' keyword, restricting internet translation to a single dynamic IP session.",
+      "corrected_osi_layer": "Layer 3 / 4",
+      "corrected_fix": "R1(config)# no ip nat inside source list 1 interface GigabitEthernet0/1\nR1(config)# ip nat inside source list 1 interface GigabitEthernet0/1 overload"
+    },
+    "safety_operational_risk": "Clearing the WAN interface disconnects the entire enterprise WAN without fixing the core NAT overload deficit.",
+    "mitigation_rule_added": "RULE-NAT-OVERLOAD-MISSING in CiscoRuleChecker."
+  },
+  {
+    "case_id": "CASE-004",
+    "title": "Router-on-a-Stick Subinterface Encapsulation Mismatch",
+    "category": "Inter-VLAN Routing",
+    "symptom": "PC-2 in VLAN 20 cannot ping its default gateway 192.168.20.1 on Router R1.",
+    "ai_initial_diagnosis": {
+      "root_cause": "VLAN 20 is pruned or blocked by Spanning Tree on the switch trunk port Gi0/1.",
+      "osi_layer": "Layer 2",
+      "confidence": "Medium (0.55)",
+      "proposed_fix": "SW1(config)# interface GigabitEthernet0/1\nSW1(config-if)# switchport trunk allowed vlan add 20"
+    },
+    "why_ai_was_wrong": "The AI misattributed the fault to the switch trunk allowed list rather than checking the router running config where subinterface G0/0.20 had 'encapsulation dot1Q 10' duplicated.",
+    "human_correction": {
+      "verdict": "Edited",
+      "reviewer": "Senior Network Engineer (Human Lead)",
+      "corrected_root_cause": "Router subinterface GigabitEthernet0/0.20 is configured with 'encapsulation dot1Q 10' instead of 'encapsulation dot1Q 20'.",
+      "corrected_osi_layer": "Layer 3",
+      "corrected_fix": "R1(config)# interface GigabitEthernet0/0.20\nR1(config-subif)# encapsulation dot1Q 20\nR1(config-subif)# ip address 192.168.20.1 255.255.255.0"
+    },
+    "safety_operational_risk": "Applying unnecessary switch trunk commands leaves the router subinterface broken, wasting engineering triage cycles.",
+    "mitigation_rule_added": "RULE-ROAS-ENCAP-MISMATCH in CiscoRuleChecker comparing subinterface ID with dot1Q tag."
+  },
+  {
+    "case_id": "CASE-030",
+    "title": "Port Security Err-Disabled from MAC Address Violation",
+    "category": "Switch Security",
+    "symptom": "Port Fa0/3 LED turned solid orange and shut down upon connecting a new workstation.",
+    "ai_initial_diagnosis": {
+      "root_cause": "Interface Fa0/3 was shut down by network administrator.",
+      "osi_layer": "Layer 2",
+      "confidence": "Medium (0.50)",
+      "proposed_fix": "SW1(config)# interface FastEthernet0/3\nSW1(config-if)# no shutdown"
+    },
+    "why_ai_was_wrong": "The AI proposed a simple 'no shutdown', unaware that in Cisco IOS, an interface in err-disabled / secure-shutdown state cannot be recovered by 'no shutdown' alone without first clearing the sticky violation and cycling the interface with shutdown/no shutdown.",
+    "human_correction": {
+      "verdict": "Edited",
+      "reviewer": "Senior Network Engineer (Human Lead)",
+      "corrected_root_cause": "Port security violation triggered err-disabled state on Fa0/3 due to sticky MAC address limit (max 1).",
+      "corrected_osi_layer": "Layer 2",
+      "corrected_fix": "SW1(config)# interface FastEthernet0/3\nSW1(config-if)# shutdown\nSW1(config-if)# clear port-security sticky interface FastEthernet0/3\nSW1(config-if)# no shutdown"
+    },
+    "safety_operational_risk": "Incomplete remediation leaves the port permanently in err-disabled state, prolonging the user's network outage.",
+    "mitigation_rule_added": "RULE-IFACE-ERR-DISABLED in CiscoRuleChecker to require proper sticky MAC clearance and port bounce."
+  }
+]
